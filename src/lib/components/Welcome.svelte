@@ -10,8 +10,8 @@
 
 <section class="glass">
   <h1>All your mail, in one calm place</h1>
-  <p>Connect Gmail and Outlook. Maily tells you what needs you, sets the rest aside, and never throws anything away without asking.</p>
-  <div><button class="btn main" onclick={() => app.go('settings')}>Connect an account</button><button class="btn" disabled={busy} onclick={demo}>Look around with made-up mail</button></div>
+  <p>Maily tells you what needs you, sets the rest aside, and never throws anything away without asking.</p>
+  <div><button class="btn main" onclick={() => app.go('settings')}>Connect Gmail</button><button class="btn" disabled={busy} onclick={demo}>Look around with made-up mail</button></div>
 </section>
 
 <style>

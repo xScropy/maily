@@ -7,6 +7,8 @@ use serde::{Deserialize, Serialize};
 pub enum ProviderKind {
     Google,
     Microsoft,
+    /// Gmail with an app password.
+    Imap,
     Demo,
 }
 
@@ -15,6 +17,7 @@ impl ProviderKind {
         match self {
             Self::Google => "google",
             Self::Microsoft => "microsoft",
+            Self::Imap => "imap",
             Self::Demo => "demo",
         }
     }
@@ -22,6 +25,7 @@ impl ProviderKind {
         match s {
             "google" => Some(Self::Google),
             "microsoft" => Some(Self::Microsoft),
+            "imap" => Some(Self::Imap),
             "demo" => Some(Self::Demo),
             _ => None,
         }
@@ -398,6 +402,12 @@ pub struct Settings {
     pub load_images: bool,
     /// "window" or "edge"
     pub meet_mode: String,
+    /// "desktop" (frosted) or "clear" to see through the window, "scene" for the painted background
+    pub glass: String,
+    /// A preset name, or "h:" and a hue
+    pub tint: String,
+    /// How see-through the glass is, 0 to 100
+    pub clarity: u8,
 }
 
 impl Default for Settings {
@@ -408,6 +418,9 @@ impl Default for Settings {
             notify_important: true,
             load_images: false,
             meet_mode: "window".into(),
+            glass: "desktop".into(),
+            tint: "dusk".into(),
+            clarity: 60,
         }
     }
 }

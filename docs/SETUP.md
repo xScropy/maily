@@ -1,12 +1,41 @@
 # Connecting your accounts
 
-You do this once. Maily uses app IDs that belong to you, so no other company sits between you and your mail.
+## Gmail
 
-Paste the IDs into **Maily, Settings, Accounts**. They are stored encrypted for your Windows user. Don't share the client secret or put it in chat, email or a repository.
+Google doesn't let other apps use your normal password. Instead it gives you a separate **app password** for each app. You do this once per Gmail account and it takes about a minute.
 
-Google and Microsoft rename menus from time to time. If a label below doesn't match, look for the closest one.
+1. In Maily, open **Settings** and choose **Add Gmail**. Type your Gmail address.
+2. Press **Open Google** and sign in as usual.
+3. Type **Maily** as the name and press **Create**.
+4. Copy the 16 letters Google shows, paste them into Maily, and press **Connect Gmail**.
 
-## Google (Gmail, Calendar and Meet)
+If Google says app passwords aren't available, turn on [2-Step Verification](https://myaccount.google.com/signinoptions/twosv) first. Some work and school accounts don't allow app passwords at all.
+
+An app password gives full access to your mail, so don't share it. Maily stores it encrypted for your Windows user. To take access away, delete it at <https://myaccount.google.com/apppasswords>. Changing your Google password also removes it.
+
+## Google Meet
+
+You don't need to set anything up. The first call asks you to sign in to Google inside the call window, and it is remembered. **Schedule** opens Google Calendar with the meeting filled in: press **Add Google Meet video conferencing**, then **Save**.
+
+If Google refuses to sign you in there, Maily opens calls in a Microsoft Edge window from then on. You can switch under **Settings, Calls open in**.
+
+## Outlook, Hotmail, Live and Microsoft 365
+
+Microsoft no longer lets apps sign in with any kind of password, so Outlook needs an app ID that you create once. After that, adding an account is just Microsoft's normal sign-in page.
+
+1. Open <https://entra.microsoft.com> and sign in.
+   - Microsoft now requires a directory to register an app. If you don't have one, it offers to create one. It may ask for a payment card, so read the page before you agree to anything.
+2. Open **App registrations**, then **New registration**.
+3. Under **Supported account types**, choose the option that includes **any organizational directory and personal Microsoft accounts**.
+4. Under **Redirect URI**, choose **Public client/native (mobile & desktop)** and enter `http://localhost`.
+5. Press **Register** and copy the **Application (client) ID**. There is no secret.
+6. In Maily, choose **Add Outlook** and paste the ID. Your browser opens to sign in.
+
+A work or school account may say that an administrator has to approve the app. Only that organization can do so.
+
+## Optional: Gmail with a Google app ID
+
+You only need this if you want Maily to list your Google Calendar meetings and create them without opening Google Calendar. Start from **Settings, Advanced, Add Gmail with a Google app ID**. The app ID and secret are stored encrypted. Don't share the secret.
 
 1. Open <https://console.cloud.google.com> and create a project. Any name works, for example "Maily".
 2. Open **APIs & Services, Library** and enable these three:
@@ -21,7 +50,7 @@ Google and Microsoft rename menus from time to time. If a label below doesn't ma
    - You don't need to send the app for verification for your own use. Google allows up to 100 people without it.
 6. Open **Clients**, choose **Create client**, and pick **Desktop app** as the type.
 7. Copy the **Client ID** and the **Client secret**.
-8. In Maily, choose **Add Gmail** and paste both. Your browser opens.
+8. In Maily, paste both. Your browser opens.
 9. Google shows a warning that it hasn't verified this app. That is expected, because the app is yours. Choose **Advanced**, then **Go to Maily**.
 10. Tick **every** box on the permission page, then continue.
 
@@ -35,27 +64,10 @@ Repeat steps 8 to 10 for each Gmail account. After the first one, Maily no longe
 | Calendar events | Listing and creating meetings |
 | Meet links it created | Starting a call right away |
 
-## Microsoft (Outlook, Hotmail, Live and Microsoft 365)
-
-1. Open <https://entra.microsoft.com> and sign in.
-   - Microsoft now requires a directory to register an app. If you don't have one, it offers to create one. It may ask for a payment card, so read the page before you agree to anything.
-2. Open **App registrations**, then **New registration**.
-3. Under **Supported account types**, choose the option that includes **any organizational directory and personal Microsoft accounts**.
-4. Under **Redirect URI**, choose **Public client/native (mobile & desktop)** and enter `http://localhost`.
-5. Press **Register** and copy the **Application (client) ID**. There is no secret.
-6. In Maily, choose **Add Outlook** and paste the ID. Your browser opens to sign in.
-
-A work or school account may say that an administrator has to approve the app. Only that organization can do so.
-
-## Google Meet calls
-
-The first call asks you to sign in to Google inside the call window. This is separate from adding a Gmail account, and is remembered.
-
-If Google refuses to sign you in there, Maily opens calls in a Microsoft Edge window from then on. You can switch under **Settings, Calls open in**.
-
 ## Taking access away
 
 Remove the account in Maily's settings, then also remove Maily here:
 
-- Google: <https://myaccount.google.com/connections>
+- Gmail app passwords: <https://myaccount.google.com/apppasswords>
+- Google app ID: <https://myaccount.google.com/connections>
 - Microsoft: <https://account.live.com/consent/Manage>

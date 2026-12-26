@@ -59,8 +59,12 @@ fn on_event(app: &AppHandle, event: Event) {
 }
 
 pub fn run() {
-    let app = tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _, _| windows::show_main(app)))
+    let mut builder = tauri::Builder::default();
+    // A second start brings the first one forward, unless it was given its own mailbox.
+    if std::env::var_os("MAILY_DATA").is_none() {
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, _, _| windows::show_main(app)));
+    }
+    let app = builder
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
@@ -100,14 +104,17 @@ pub fn run() {
             commands::cancel_send,
             commands::save_app_id,
             commands::add_account,
+            commands::add_gmail,
             commands::remove_account,
             commands::set_signature,
             commands::save_settings,
+            commands::set_glass,
             commands::sync_now,
             commands::list_meetings,
             commands::schedule_meeting,
             commands::start_meeting,
             commands::join_meeting,
+            commands::open_calendar,
             commands::open_link,
         ])
         .build(tauri::generate_context!())

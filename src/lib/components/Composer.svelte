@@ -115,7 +115,7 @@
 {/snippet}
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<div class="glass sheet" role="dialog" tabindex="-1" aria-label="Write an email" onkeydown={windowKeys}>
+<div class="glass float sheet" role="dialog" tabindex="-1" aria-label="Write an email" onkeydown={windowKeys}>
   <header><h2>{d.quote === 'reply' ? 'Reply' : d.quote === 'forward' ? 'Forward' : 'New email'}</h2><button class="icon" aria-label="Save and close" title="Save and close (Esc)" onclick={close}><X size={18} /></button></header>
   {#if app.accounts.length > 1}
     <div class="line"><label for="c-from">From</label><select id="c-from" bind:value={d.accountId}>{#each app.accounts as a (a.id)}<option value={a.id}>{a.email}</option>{/each}</select></div>

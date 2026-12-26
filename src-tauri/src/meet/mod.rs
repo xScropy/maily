@@ -41,6 +41,11 @@ fn event(e: &Value, account: &str) -> Option<Meeting> {
 
 /// Creates a calendar event with a Meet link. Google emails the guests, if there are any.
 pub async fn schedule(net: &Net, a: &Account, m: &NewMeeting) -> Result<Meeting> {
+    check(m)?;
+    create(net, a, m).await
+}
+
+fn check(m: &NewMeeting) -> Result<()> {
     if m.title.trim().is_empty() {
         return Err(Error::user("Give the meeting a title."));
     }
@@ -50,6 +55,10 @@ pub async fn schedule(net: &Net, a: &Account, m: &NewMeeting) -> Result<Meeting>
     if let Some(bad) = m.guests.iter().find(|g| !looks_like_email(g)) {
         return Err(Error::user(format!("\"{bad}\" isn't a complete email address.")));
     }
+    Ok(())
+}
+
+async fn create(net: &Net, a: &Account, m: &NewMeeting) -> Result<Meeting> {
     let stamp = |t: i64| {
         let mut v = json!({"dateTime": chrono::DateTime::from_timestamp(t, 0).unwrap_or_default().to_rfc3339()});
         if !m.time_zone.is_empty() {
@@ -95,6 +104,22 @@ fn explain(e: Error) -> Error {
         Error::Api { status: 403, message } => Error::user(format!("Google didn't allow calendar access. Check that the Calendar API is on, then sign in to this account again and tick the calendar box. ({message})")),
         e => e,
     }
+}
+
+/// Google Calendar's "new event" page with everything filled in.
+pub fn calendar_url(m: Option<&NewMeeting>) -> Result<url::Url> {
+    let Some(m) = m else { return url::Url::parse("https://calendar.google.com/calendar/r").map_err(|e| Error::user(e.to_string())) };
+    check(m)?;
+    let stamp = |t: i64| chrono::DateTime::from_timestamp(t, 0).unwrap_or_default().format("%Y%m%dT%H%M%SZ").to_string();
+    let mut url = url::Url::parse("https://calendar.google.com/calendar/render?action=TEMPLATE").map_err(|e| Error::user(e.to_string()))?;
+    url.query_pairs_mut()
+        .append_pair("text", m.title.trim())
+        .append_pair("dates", &format!("{}/{}", stamp(m.start), stamp(m.end)))
+        .append_pair("details", &m.notes);
+    if !m.guests.is_empty() {
+        url.query_pairs_mut().append_pair("add", &m.guests.join(","));
+    }
+    Ok(url)
 }
 
 /// Only real Meet addresses open in the call window.

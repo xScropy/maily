@@ -336,6 +336,14 @@ pub async fn add_account(handle: AppHandle, app: S<'_>, provider: ProviderKind) 
     Ok(account)
 }
 
+/// Adds Gmail with an app password.
+#[tauri::command]
+pub async fn add_gmail(app: S<'_>, email: String, password: String) -> Result<Account> {
+    let account = providers::imap::connect(&app.engine.net, &app.engine.store, &email, &password).await?;
+    app.engine.poke_sync();
+    Ok(account)
+}
+
 #[tauri::command]
 pub async fn remove_account(app: S<'_>, id: String) -> Result<()> {
     app.engine.net.forget(&id).await;
@@ -350,6 +358,11 @@ pub fn set_signature(app: S, id: String, signature: String) -> Result<()> {
 #[tauri::command(async)]
 pub fn save_settings(app: S, settings: Settings) -> Result<()> {
     app.engine.store.save_settings(&settings)
+}
+
+#[tauri::command(async)]
+pub fn set_glass(handle: AppHandle, glass: String) -> Result<()> {
+    windows::set_glass(&handle, &glass)
 }
 
 #[tauri::command(async)]
@@ -371,7 +384,8 @@ pub async fn list_meetings(app: S<'_>) -> Result<Vec<Meeting>> {
                 Err(err) => failed = Some(err),
             },
             ProviderKind::Demo => all.extend(providers::demo::meetings(&a.id)),
-            ProviderKind::Microsoft => {}
+            // Their meetings are in Google Calendar, which needs an app ID to read.
+            ProviderKind::Imap | ProviderKind::Microsoft => {}
         }
     }
     if let (Some(e), true) = (failed, all.is_empty()) {
@@ -389,6 +403,7 @@ pub async fn schedule_meeting(app: S<'_>, meeting: NewMeeting) -> Result<Meeting
     match a.provider {
         ProviderKind::Google => meet::schedule(&app.engine.net, &a, &meeting).await,
         ProviderKind::Demo => Err(Error::user("The demo mailbox can't create real meetings. Add a Google account first.")),
+        ProviderKind::Imap => Err(Error::user("Schedule this one in Google Calendar.")),
         ProviderKind::Microsoft => Err(Error::user("Google Meet needs a Google account.")),
     }
 }
@@ -407,6 +422,13 @@ pub async fn start_meeting(handle: AppHandle, app: S<'_>, account: Option<String
 #[tauri::command]
 pub async fn join_meeting(handle: AppHandle, link: String) -> Result<()> {
     windows::open_meet(&handle, &meet::meet_url(&link)?)
+}
+
+/// Opens Google Calendar in the call window with the meeting already filled in,
+/// or just the calendar when there is nothing to fill in.
+#[tauri::command]
+pub async fn open_calendar(handle: AppHandle, meeting: Option<NewMeeting>) -> Result<()> {
+    windows::open_meet(&handle, &meet::calendar_url(meeting.as_ref())?)
 }
 
 // ---- links ----

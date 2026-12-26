@@ -1,7 +1,7 @@
 // Typed access to everything the Rust side offers.
 import { invoke } from '@tauri-apps/api/core';
 
-export type Provider = 'google' | 'microsoft' | 'demo';
+export type Provider = 'google' | 'microsoft' | 'imap' | 'demo';
 export type Group = 'important' | 'normal' | 'low' | 'suggested';
 export type Action = 'read' | 'unread' | 'star' | 'unstar' | 'archive' | 'trash' | 'inbox';
 export type Folder = 'inbox' | 'archive' | 'sent' | 'trash';
@@ -14,6 +14,7 @@ export interface Account {
 export interface Settings {
   theme: 'auto' | 'light' | 'dark'; closeToTray: boolean; notifyImportant: boolean;
   loadImages: boolean; meetMode: 'window' | 'edge';
+  glass: 'desktop' | 'clear' | 'scene'; tint: string; clarity: number;
 }
 export interface Bootstrap {
   accounts: Account[]; settings: Settings; googleReady: boolean; microsoftReady: boolean; version: string;
@@ -77,9 +78,12 @@ export const api = {
   saveAppId: (provider: Provider, clientId: string, clientSecret: string) =>
     invoke<void>('save_app_id', { provider, clientId, clientSecret }),
   addAccount: (provider: Provider) => invoke<Account>('add_account', { provider }),
+  addGmail: (email: string, password: string) => invoke<Account>('add_gmail', { email, password }),
+  openCalendar: (meeting: NewMeeting | null) => invoke<void>('open_calendar', { meeting }),
   removeAccount: (id: string) => invoke<void>('remove_account', { id }),
   setSignature: (id: string, signature: string) => invoke<void>('set_signature', { id, signature }),
   saveSettings: (settings: Settings) => invoke<void>('save_settings', { settings }),
+  setGlass: (glass: string) => invoke<void>('set_glass', { glass }),
   syncNow: () => invoke<void>('sync_now'),
   meetings: () => invoke<Meeting[]>('list_meetings'),
   schedule: (meeting: NewMeeting) => invoke<Meeting>('schedule_meeting', { meeting }),

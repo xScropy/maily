@@ -258,14 +258,15 @@ impl Engine {
         }
         let thread = original.as_ref().filter(|(raw, _)| d.quote != "forward" && raw.account_id == a.id).map(|(raw, _)| raw.thread_id.clone());
         let mime = outgoing::build(a, d, original.as_ref().map(|(raw, view)| Original { raw, view }), files)?;
-        providers::send(&self.net, a, mime, thread.as_deref()).await
+        let to: Vec<String> = [&d.to, &d.cc, &d.bcc].into_iter().flat_map(|f| providers::parse::addresses(f)).map(|p| p.email).collect();
+        providers::send(&self.net, a, &to, mime, thread.as_deref()).await
     }
 }
 
 fn certainly_unsent(e: &Error) -> bool {
     match e {
         Error::Network(e) => e.is_connect(),
-        Error::Reauth => true,
+        Error::Reauth | Error::Offline => true,
         Error::Api { status, .. } => *status == 429,
         _ => false,
     }

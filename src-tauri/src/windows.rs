@@ -7,7 +7,7 @@ use std::sync::atomic::Ordering;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::webview::NewWindowResponse;
-use tauri::window::Color;
+use tauri::window::{Effect, EffectsBuilder};
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_opener::OpenerExt;
 
@@ -28,14 +28,54 @@ pub fn show_main(app: &AppHandle) {
         .center()
         .decorations(false)
         .shadow(true)
-        .background_color(Color(58, 40, 52, 255))
+        // Windows blurs what is behind the window; the interface lays its tinted panes on top.
+        .transparent(true)
+        // Without this, Windows keeps an opaque white surface under the page.
+        .no_redirection_bitmap(true)
+        .effects(EffectsBuilder::new().effect(Effect::Acrylic).build())
         .build();
-    if built.is_ok() {
+    if let Ok(w) = built {
+        keep_glass_when_inactive(&w);
         if let Some(state) = app.try_state::<App>() {
             state.engine.active.store(true, Ordering::Relaxed);
             state.engine.poke_sync();
         }
     }
+}
+
+/// Windows paints its frosting solid as soon as another window is active. Telling the frame
+/// that it is still active keeps the glass see-through; focus itself is not affected.
+fn keep_glass_when_inactive(window: &tauri::WebviewWindow) {
+    use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
+    use windows::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
+    use windows::Win32::UI::WindowsAndMessaging::{DefWindowProcW, WM_NCACTIVATE};
+
+    unsafe extern "system" fn frame(h: HWND, msg: u32, w: WPARAM, l: LPARAM, _: usize, _: usize) -> LRESULT {
+        let result = DefSubclassProc(h, msg, w, l);
+        if msg == WM_NCACTIVATE && w.0 == 0 {
+            // -1 means "don't redraw the frame", which this window doesn't have.
+            DefWindowProcW(h, msg, WPARAM(1), LPARAM(-1));
+        }
+        result
+    }
+    let w = window.clone();
+    let _ = window.run_on_main_thread(move || {
+        if let Ok(h) = w.hwnd() {
+            // SAFETY: runs on the thread that owns the window, with a procedure that lives as long as the program.
+            unsafe {
+                let _ = SetWindowSubclass(HWND(h.0), Some(frame), 1, 0);
+            }
+        }
+    });
+}
+
+/// "desktop" is frosted, "clear" shows the desktop as it is.
+pub fn set_glass(app: &AppHandle, glass: &str) -> Result<()> {
+    if let Some(w) = app.get_webview_window("main") {
+        let effect = (glass == "desktop").then(|| EffectsBuilder::new().effect(Effect::Acrylic).build());
+        w.set_effects(effect)?;
+    }
+    Ok(())
 }
 
 pub fn main_closed(app: &AppHandle) {

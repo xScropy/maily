@@ -26,7 +26,7 @@ re!(SIGN_OFF, r"(?im)^\s*(best|best regards|kind regards|warm regards|regards|th
 re!(GREETING, r"(?i)^\s*(hi|hello|hey|dear|good (morning|afternoon|evening)|مرحبا|مرحبًا|أهلا|السلام عليكم|عزيزي|عزيزتي)\b[^.!?؟]{0,40}[,،!:]?\s*$");
 re!(BOILERPLATE, r"(?i)unsubscribe|view (this|it|in) .{0,20}(browser|online)|privacy policy|all rights reserved|©|do not reply|don't reply|no-?reply|manage (your )?preferences|you('re| are) receiving this|terms (of|and)|إلغاء الاشتراك|عرض في المتصفح|جميع الحقوق محفوظة");
 
-re!(AMOUNT, r"(?i)(?:[$€£₺₹]\s?\d[\d,]*(?:\.\d{1,2})?|\b(?:usd|eur|gbp|egp|sar|aed)\s?\d[\d,]*(?:\.\d{1,2})?|\b\d[\d,]*(?:\.\d{1,2})?\s?(?:usd|eur|gbp|egp|sar|aed)\b|\d[\d,]*(?:\.\d{1,2})?\s?(?:جنيه|ريال|درهم|دولار|يورو))");
+re!(AMOUNT, r"(?i)(?:[$€£₺₹]\s?\d(?:[\d,]*\d)?(?:\.\d{1,2})?|\b(?:usd|eur|gbp|egp|sar|aed)\s?\d(?:[\d,]*\d)?(?:\.\d{1,2})?|\b\d(?:[\d,]*\d)?(?:\.\d{1,2})?\s?(?:usd|eur|gbp|egp|sar|aed)\b|\d(?:[\d,]*\d)?(?:\.\d{1,2})?\s?(?:جنيه|ريال|درهم|دولار|يورو))");
 re!(DATE, r"(?i)\b(?:(?:mon|tues|wednes|thurs|fri|satur|sun)day(?:,? (?:at )?\d{1,2}(?::\d{2})?\s?(?:am|pm)?)?|(?:tomorrow|tonight|today)(?: at \d{1,2}(?::\d{2})?\s?(?:am|pm)?)?|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]{0,6}\.? \d{1,2}(?:st|nd|rd|th)?(?:,? \d{4})?|\d{1,2}(?:st|nd|rd|th)? (?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]{0,6}(?: \d{4})?|\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2,4})\b|(?:يوم )?(?:الأحد|الاثنين|الإثنين|الثلاثاء|الأربعاء|الخميس|الجمعة|السبت)|غدا|غدًا|\d{1,2} (?:يناير|فبراير|مارس|أبريل|مايو|يونيو|يوليو|أغسطس|سبتمبر|أكتوبر|نوفمبر|ديسمبر)");
 re!(CODE_WORDS, r"(?i)(verification|security|sign-?in|log-?in|one-?time|confirmation|authentication|access) (code|pass(code|word)|pin)|\botp\b|رمز (التحقق|الدخول|الأمان|التأكيد)|كود (التحقق|التفعيل)");
 re!(CODE, r"\b(?:\d{3}[ -]\d{3}|\d{4,8})\b");
@@ -291,6 +291,8 @@ mod tests {
         assert!(f.iter().any(|f| f.kind == "amount" && f.text == "$1,250.00"));
         assert!(f.iter().any(|f| f.kind == "date" && f.text == "March 3"));
         assert!(f.iter().any(|f| f.kind == "ask"));
+        let comma = facts("", "The total is $48,200, down from the first draft.", false);
+        assert!(comma.iter().any(|f| f.text == "$48,200"));
         let ar = facts("فاتورة", "يرجى دفع 500 جنيه قبل يوم الخميس", false);
         assert!(ar.iter().any(|f| f.kind == "amount") && ar.iter().any(|f| f.kind == "date") && ar.iter().any(|f| f.kind == "ask"));
     }

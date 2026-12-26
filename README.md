@@ -26,7 +26,7 @@ Set `MAILY_DATA` to a folder to run with a separate mailbox.
 |---|---|
 | `src/lib/components` | The screens |
 | `src-tauri/src/auth` | Sign-in and tokens |
-| `src-tauri/src/providers` | Gmail, Outlook and the demo mailbox |
+| `src-tauri/src/providers` | Gmail (app password or app ID), Outlook and the demo mailbox |
 | `src-tauri/src/sync` | Keeping the local mailbox and the servers in step |
 | `src-tauri/src/store` | The SQLite database, the action queue and undo |
 | `src-tauri/src/triage` | Sorting, learning and summaries |

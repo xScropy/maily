@@ -210,6 +210,14 @@ impl Store {
         Ok(())
     }
 
+    /// (remote id, folder, unread, starred, date) of everything stored for an account.
+    pub fn states(&self, account: &str) -> Result<Vec<(String, Folder, bool, bool, i64)>> {
+        let db = self.db();
+        let mut q = db.prepare_cached("SELECT remote_id, folder, unread, starred, date FROM messages WHERE account_id=?1")?;
+        let rows = q.query_map([account], |r| Ok((r.get(0)?, Folder::parse(&r.get::<_, String>(1)?), r.get(2)?, r.get(3)?, r.get(4)?)))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
     pub fn has_message(&self, account: &str, remote_id: &str) -> Result<bool> {
         Ok(self.db().query_row("SELECT 1 FROM messages WHERE id=?1", [format!("{account}:{remote_id}")], |_| Ok(())).optional()?.is_some())
     }

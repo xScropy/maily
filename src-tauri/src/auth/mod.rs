@@ -4,6 +4,7 @@ pub mod vault;
 
 use crate::error::{Error, Result};
 use crate::model::*;
+use crate::providers::wire::Imap;
 use crate::store::Store;
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
 use reqwest::{Client, RequestBuilder, Response, StatusCode};
@@ -30,6 +31,8 @@ pub struct Endpoints {
     pub ms_auth: String,
     pub ms_token: String,
     pub graph: String,
+    pub imap: String,
+    pub smtp: String,
 }
 
 impl Default for Endpoints {
@@ -44,6 +47,8 @@ impl Default for Endpoints {
             ms_auth: "https://login.microsoftonline.com/common/oauth2/v2.0/authorize".into(),
             ms_token: "https://login.microsoftonline.com/common/oauth2/v2.0/token".into(),
             graph: "https://graph.microsoft.com/v1.0".into(),
+            imap: "tls://imap.gmail.com:993".into(),
+            smtp: "tls://smtp.gmail.com:465".into(),
         }
     }
 }
@@ -77,6 +82,8 @@ pub struct Net {
     pub at: Endpoints,
     store: Arc<Store>,
     tokens: tokio::sync::Mutex<HashMap<String, Tokens>>,
+    /// Idle Gmail connections, one per account.
+    pub imap: std::sync::Mutex<HashMap<String, (Imap, std::time::Instant)>>,
 }
 
 fn random_bytes<const N: usize>() -> [u8; N] {
@@ -96,7 +103,7 @@ impl Net {
             .connect_timeout(Duration::from_secs(15))
             .timeout(Duration::from_secs(90))
             .build()?;
-        Ok(Self { client, at, store, tokens: Default::default() })
+        Ok(Self { client, at, store, tokens: Default::default(), imap: Default::default() })
     }
 
     // ---- app IDs ----
@@ -243,8 +250,14 @@ impl Net {
         Ok(access)
     }
 
+    /// The account's saved secret, still encrypted.
+    pub fn sealed(&self, account: &str) -> Result<Option<Vec<u8>>> {
+        self.store.token(account)
+    }
+
     pub async fn forget(&self, account: &str) {
         self.tokens.lock().await.remove(account);
+        self.imap.lock().unwrap().remove(account);
     }
 
     /// Sends a request as an account. Renews the token once if needed, and waits when told to slow down.

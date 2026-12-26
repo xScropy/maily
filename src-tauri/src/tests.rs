@@ -36,6 +36,8 @@ fn endpoints(base: &str) -> Endpoints {
         ms_auth: format!("{base}/ms-auth"),
         ms_token: format!("{base}/token"),
         graph: format!("{base}/graph"),
+        imap: String::new(),
+        smtp: String::new(),
     }
 }
 
@@ -462,4 +464,286 @@ fn seed_large_mailbox() {
         })
         .collect();
     store.save_messages(&a.id, &many, 0).unwrap();
+}
+
+// ---- Gmail with an app password ----
+
+#[derive(Clone)]
+struct FakeMail {
+    trash: bool,
+    uid: u32,
+    id: u64,
+    labels: Vec<&'static str>,
+    seen: bool,
+    flagged: bool,
+    category: &'static str,
+    raw: String,
+    modseq: u64,
+}
+
+struct FakeGmail {
+    mail: Vec<FakeMail>,
+    next: [u32; 2],
+    modseq: u64,
+    log: Vec<String>,
+    refuse: bool,
+}
+
+impl FakeGmail {
+    fn add(&mut self, id: u64, labels: &[&'static str], category: &'static str, raw: &str) {
+        self.modseq += 1;
+        self.mail.push(FakeMail { trash: false, uid: self.next[0], id, labels: labels.to_vec(), seen: false, flagged: false, category, raw: raw.replace('\n', "\r\n"), modseq: self.modseq });
+        self.next[0] += 1;
+    }
+
+    fn answer(&mut self, folder: &mut usize, cmd: &str) -> String {
+        let in_folder = |m: &FakeMail, f: usize| m.trash == (f == 1);
+        let picked = |set: &str, uid: u32| set.split(',').any(|p| match p.split_once(':') { Some((a, b)) => uid >= a.parse().unwrap() && (b == "*" || uid <= b.parse().unwrap()), None => p.parse() == Ok(uid) });
+        let w: Vec<&str> = cmd.split(' ').collect();
+        if cmd.starts_with("LIST") {
+            return "* LIST (\\HasNoChildren) \"/\" \"INBOX\"\r\n* LIST (\\All \\HasNoChildren) \"/\" \"[Gmail]/Todos\"\r\n* LIST (\\HasNoChildren \\Trash) \"/\" \"[Gmail]/Papelera\"\r\n".into();
+        }
+        if cmd.starts_with("SELECT") {
+            *folder = usize::from(cmd.contains("Papelera"));
+            let n = self.mail.iter().filter(|m| in_folder(m, *folder)).count();
+            return format!("* {n} EXISTS\r\n* OK [UIDVALIDITY 9] ok\r\n* OK [UIDNEXT {}] ok (yes\r\n* OK [HIGHESTMODSEQ {}] ok\r\n", self.next[*folder], self.modseq);
+        }
+        let mine: Vec<FakeMail> = self.mail.iter().filter(|m| in_folder(m, *folder)).cloned().collect();
+        if cmd.starts_with("UID SEARCH") {
+            let hits: Vec<String> = mine
+                .iter()
+                .filter(|m| {
+                    if let Some(i) = w.iter().position(|x| *x == "UID" ).and_then(|_| w.iter().skip(1).position(|x| *x == "UID")) {
+                        if !picked(w[i + 2], m.uid) { return false; }
+                    }
+                    if let Some(c) = cmd.split("category:").nth(1) { return m.category == c.trim_end_matches('"'); }
+                    if let Some(id) = cmd.split("X-GM-MSGID ").nth(1) { return m.id.to_string() == id; }
+                    if let Some(q) = cmd.split("LITERAL ").nth(1) { return m.raw.contains(q); }
+                    true
+                })
+                .map(|m| m.uid.to_string())
+                .collect();
+            return format!("* SEARCH {}\r\n", hits.join(" "));
+        }
+        if cmd.starts_with("UID FETCH") {
+            let since: u64 = cmd.split("CHANGEDSINCE ").nth(1).map_or(0, |s| s.trim_end_matches(')').parse().unwrap());
+            return mine
+                .iter()
+                .enumerate()
+                .filter(|(_, m)| picked(w[2], m.uid) && m.modseq > since)
+                .map(|(i, m)| {
+                    let labels: Vec<String> = m.labels.iter().map(|l| format!("\"\\\\{l}\"")).collect();
+                    let body = if cmd.contains("<0.") {
+                        format!(" X-GM-THRID {} INTERNALDATE \"{}\" BODYSTRUCTURE ((\"TEXT\" \"PLAIN\" NIL NIL NIL \"7BIT\" 9 1 NIL NIL NIL)(\"APPLICATION\" \"PDF\" (\"NAME\" \"a.pdf\") NIL NIL \"BASE64\" 8 NIL (\"ATTACHMENT\" NIL) NIL) \"MIXED\" NIL NIL NIL) BODY[]<0> {{{}}}\r\n{}", m.id, chrono::Utc::now().format("%d-%b-%Y %H:%M:%S +0000"), m.raw.len(), m.raw)
+                    } else if cmd.contains("PEEK[2]") {
+                        " BODY[2] {10}\r\nZmls\r\nZQ==".into()
+                    } else {
+                        String::new()
+                    };
+                    let flags = [if m.seen { "\\Seen" } else { "" }, if m.flagged { "\\Flagged" } else { "" }].join(" ");
+                    format!("* {} FETCH (UID {} X-GM-MSGID {} X-GM-LABELS ({}) FLAGS ({}){body})\r\n", i + 1, m.uid, m.id, labels.join(" "), flags.trim())
+                })
+                .collect();
+        }
+        self.modseq += 1;
+        let (modseq, uid) = (self.modseq, w[2].parse::<u32>().unwrap());
+        let next = self.next;
+        let m = self.mail.iter_mut().find(|m| in_folder(m, *folder) && m.uid == uid).unwrap();
+        m.modseq = modseq;
+        if w[1] == "MOVE" {
+            m.trash = cmd.contains("Papelera");
+            let to = usize::from(m.trash);
+            m.uid = next[to];
+            if cmd.ends_with("INBOX") && !m.labels.contains(&"Inbox") { m.labels.push("Inbox"); }
+            self.next[to] += 1;
+        } else {
+            let on = w[3].starts_with('+');
+            if cmd.contains("Seen") { m.seen = on } else if cmd.contains("Flagged") { m.flagged = on } else if on { m.labels.push("Inbox") } else { m.labels.retain(|l| *l != "Inbox") }
+        }
+        String::new()
+    }
+}
+
+/// Serves IMAP on one port and SMTP on another, and returns their addresses.
+async fn fake_gmail() -> (Arc<Mutex<FakeGmail>>, String, String) {
+    use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
+    let state = Arc::new(Mutex::new(FakeGmail { mail: vec![], next: [1, 1], modseq: 10, log: vec![], refuse: false }));
+    let imap = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let smtp = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addresses = (format!("tcp://{}", imap.local_addr().unwrap()), format!("tcp://{}", smtp.local_addr().unwrap()));
+    let s = state.clone();
+    tokio::spawn(async move {
+        while let Ok((socket, _)) = imap.accept().await {
+            let s = s.clone();
+            tokio::spawn(async move {
+                let (r, mut w) = socket.into_split();
+                let mut r = BufReader::new(r);
+                w.write_all(b"* OK Gimap ready\r\n").await.unwrap();
+                let (mut line, mut folder) = (String::new(), 0);
+                while { line.clear(); r.read_line(&mut line).await.unwrap_or(0) } > 0 {
+                    let mut full = line.trim_end().to_string();
+                    if let Some(n) = full.strip_suffix('}').and_then(|f| f.rsplit_once('{')).and_then(|(_, n)| n.parse::<usize>().ok()) {
+                        w.write_all(b"+ go ahead\r\n").await.unwrap();
+                        let mut b = vec![0; n + 2];
+                        r.read_exact(&mut b).await.unwrap();
+                        full = format!("{} LITERAL {}", full.rsplit_once(" {").unwrap().0, String::from_utf8(b).unwrap().trim_end());
+                    }
+                    let (tag, cmd) = full.split_once(' ').unwrap();
+                    let out = {
+                        let mut s = s.lock().unwrap();
+                        s.log.push(cmd.to_string());
+                        if cmd.starts_with("LOGIN") {
+                            if cmd.contains("abcdefghijklmnop") && !s.refuse { format!("{tag} OK in\r\n") } else { format!("{tag} NO [AUTHENTICATIONFAILED] Invalid credentials (Failure)\r\n") }
+                        } else {
+                            format!("{}{tag} OK done\r\n", s.answer(&mut folder, cmd))
+                        }
+                    };
+                    if w.write_all(out.as_bytes()).await.is_err() { break; }
+                }
+            });
+        }
+    });
+    let s = state.clone();
+    tokio::spawn(async move {
+        while let Ok((socket, _)) = smtp.accept().await {
+            let (r, mut w) = socket.into_split();
+            let mut r = BufReader::new(r);
+            w.write_all(b"220 ready\r\n").await.unwrap();
+            let (mut line, mut data) = (String::new(), false);
+            while { line.clear(); r.read_line(&mut line).await.unwrap_or(0) } > 0 {
+                s.lock().unwrap().log.push(format!("S:{}", line.trim_end()));
+                let reply = if data {
+                    if line != ".\r\n" { continue; }
+                    data = false;
+                    "250 sent\r\n"
+                } else if line.starts_with("EHLO") { "250-hi\r\n250 AUTH PLAIN\r\n" } else if line.starts_with("AUTH") { "235 ok\r\n" } else if line.starts_with("DATA") { data = true; "354 go\r\n" } else { "250 ok\r\n" };
+                w.write_all(reply.as_bytes()).await.unwrap();
+            }
+        }
+    });
+    (state, addresses.0, addresses.1)
+}
+
+const PLAIN: &str = "From: Mona Farid <mona@x.com>\nTo: me@gmail.com\nSubject: =?UTF-8?B?2KfZhNi52YLYrw==?=\nMessage-ID: <1@x.com>\nContent-Type: text/plain; charset=utf-8\n\nCould you review the contract by Thursday?\n";
+const SALE: &str = "From: Shop <deals@shop.com>\nTo: me@gmail.com\nSubject: Sale\nList-Unsubscribe: <https://shop.com/u>,\n <mailto:u@shop.com>\nPrecedence: bulk\nContent-Type: text/html\n\n<p>Everything <b>half price</b></p>\n";
+const SENT: &str = "From: Rana Ali <me@gmail.com>\nTo: mona@x.com\nSubject: Hello\n\nHi Mona\n";
+
+async fn password_world() -> (World, Arc<Mutex<FakeGmail>>) {
+    let (gmail, imap, smtp) = fake_gmail().await;
+    let server = MockServer::start().await;
+    let store = Arc::new(Store::in_memory());
+    let net = Net::new(store.clone(), Endpoints { imap, smtp, ..endpoints(&server.uri()) }).unwrap();
+    {
+        let mut g = gmail.lock().unwrap();
+        g.add(101, &["Inbox", "Important"], "", PLAIN);
+        g.add(102, &["Inbox"], "promotions", SALE);
+        g.add(103, &["Sent"], "", SENT);
+        g.add(104, &["Draft"], "", SENT);
+    }
+    let account = crate::providers::imap::connect(&net, &store, "Me@gmail.com ", "abcd efgh ijkl mnop").await.unwrap();
+    let events = Arc::new(Mutex::new(vec![]));
+    let sink = events.clone();
+    let engine = Engine::new(store.clone(), net, move |e| sink.lock().unwrap().push(e));
+    (World { server, engine, store, account, events }, gmail)
+}
+
+#[tokio::test]
+async fn an_app_password_brings_in_mail() {
+    let (w, gmail) = password_world().await;
+    w.engine.sync(&w.account).await.unwrap();
+    assert_eq!(w.ids("inbox"), ["101", "102"]);
+    assert_eq!(w.ids("sent"), ["103"]);
+    let m = w.store.message(&w.full_id("101")).unwrap();
+    assert_eq!((m.subject.as_str(), m.from.name.as_str(), m.group), ("العقد", "Mona Farid", Group::Important));
+    assert_eq!(m.attachments[0].name, "a.pdf");
+    assert_eq!(crate::providers::attachment(&w.engine.net, &w.account, "101", &m.attachments[0]).await.unwrap(), b"file");
+    let sale = w.store.message(&w.full_id("102")).unwrap();
+    assert_eq!((sale.group, sale.can_unsubscribe), (Group::Suggested, true));
+    assert!(w.store.raw(&w.full_id("102")).unwrap().html.contains("half price"));
+    assert_eq!(w.store.account(&w.account.id).unwrap().name, "Rana Ali");
+
+    // Changes made on a phone: one read, one archived, one new.
+    {
+        let mut g = gmail.lock().unwrap();
+        g.modseq += 1;
+        let n = g.modseq;
+        (g.mail[0].seen, g.mail[0].modseq) = (true, n);
+        (g.mail[1].labels, g.mail[1].modseq) = (vec![], n);
+        g.add(105, &["Inbox"], "", PLAIN);
+    }
+    w.engine.sync(&w.account).await.unwrap();
+    assert_eq!(w.ids("inbox"), ["101", "105"]);
+    assert!(!w.store.message(&w.full_id("101")).unwrap().unread);
+    assert!(w.events.lock().unwrap().iter().any(|e| matches!(e, Event::Important(m) if m.id.ends_with(":105"))));
+
+    // Deleted for good elsewhere.
+    gmail.lock().unwrap().mail.retain(|m| m.id != 101);
+    w.engine.sync(&w.account).await.unwrap();
+    assert_eq!(w.ids("inbox"), ["105"]);
+    let logins = gmail.lock().unwrap().log.iter().filter(|l| l.starts_with("LOGIN")).count();
+    assert_eq!(logins, 1, "one connection should be reused");
+}
+
+#[tokio::test]
+async fn app_password_actions_reach_gmail_and_come_back() {
+    let (w, gmail) = password_world().await;
+    w.engine.sync(&w.account).await.unwrap();
+    let net = &w.engine.net;
+    let run = |k| crate::providers::apply(net, &w.account, "101", k);
+    let state = || { let g = gmail.lock().unwrap(); let m = g.mail.iter().find(|m| m.id == 101).unwrap().clone(); (m.trash, m.seen, m.flagged, m.labels.contains(&"Inbox")) };
+    run(ActionKind::Read).await.unwrap();
+    run(ActionKind::Star).await.unwrap();
+    assert_eq!(state(), (false, true, true, true));
+    run(ActionKind::Archive).await.unwrap();
+    assert_eq!(state(), (false, true, true, false));
+    run(ActionKind::Trash).await.unwrap();
+    assert!(state().0);
+    w.engine.sync(&w.account).await.unwrap();
+    assert_eq!(w.ids("trash"), ["101"]);
+    run(ActionKind::Inbox).await.unwrap();
+    w.engine.sync(&w.account).await.unwrap();
+    assert_eq!((state().0, state().3), (false, true));
+    assert_eq!(w.ids("inbox"), ["101", "102"]);
+    assert!(matches!(crate::providers::apply(net, &w.account, "999", ActionKind::Read).await, Err(Error::Api { status: 404, .. })));
+    assert!(crate::providers::apply(net, &w.account, "1 OR 1", ActionKind::Read).await.is_err());
+    // Search in Arabic goes out as a literal.
+    assert_eq!(crate::providers::search(net, &w.account, "نص").await.unwrap().len(), 0);
+    assert_eq!(crate::providers::search(net, &w.account, "contract").await.unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn app_password_sending_hides_bcc() {
+    let (w, gmail) = password_world().await;
+    w.engine.sync(&w.account).await.unwrap();
+    let d = Draft { account_id: w.account.id.clone(), to: "Mona <mona@x.com>".into(), bcc: "secret@x.com".into(), subject: "Hi".into(), body: "Hello".into(), ..Default::default() };
+    w.store.queue_send(d, 0).unwrap();
+    w.engine.sync(&w.account).await.unwrap();
+    let log = gmail.lock().unwrap().log.join("\n");
+    assert!(log.contains("S:RCPT TO:<mona@x.com>") && log.contains("S:RCPT TO:<secret@x.com>") && log.contains("S:Subject: Hi"), "{log}");
+    assert!(!log.to_lowercase().contains("s:bcc"));
+    assert!(w.store.drafts().unwrap().is_empty() && w.store.next_due().unwrap().is_none());
+}
+
+#[tokio::test]
+async fn a_normal_password_is_never_sent() {
+    let (w, gmail) = password_world().await;
+    let before = gmail.lock().unwrap().log.len();
+    let e = crate::providers::imap::connect(&w.engine.net, &w.store, "other@gmail.com", "MyRealPassw0rd!").await.unwrap_err().to_string();
+    assert!(e.contains("16 letters"), "{e}");
+    assert_eq!(gmail.lock().unwrap().log.len(), before);
+    let wrong = crate::providers::imap::connect(&w.engine.net, &w.store, "other@gmail.com", "zzzzzzzzzzzzzzzz").await.unwrap_err().to_string();
+    assert!(wrong.contains("didn't accept"), "{wrong}");
+    assert_eq!(w.store.accounts().unwrap().len(), 1);
+    // A password that was withdrawn in the Google account.
+    gmail.lock().unwrap().refuse = true;
+    w.engine.net.forget(&w.account.id).await;
+    assert!(matches!(w.engine.sync(&w.account).await, Err(Error::Reauth)));
+}
+
+#[test]
+fn calendar_page_is_filled_in() {
+    let m = NewMeeting { title: "Kick-off & plan".into(), start: 1_798_300_800, end: 1_798_302_600, guests: vec!["a@b.co".into()], ..Default::default() };
+    let u = crate::meet::calendar_url(Some(&m)).unwrap();
+    assert!(crate::meet::may_visit(&u));
+    assert!(u.as_str().contains("text=Kick-off+%26+plan") && u.as_str().contains("dates=20261226T") && u.as_str().contains("add=a%40b.co"), "{u}");
 }

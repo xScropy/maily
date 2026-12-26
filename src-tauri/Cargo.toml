@@ -33,9 +33,11 @@ regex = "1"
 url = "2"
 thiserror = "2"
 html-escape = "0.2"
+mail-parser = { version = "1", default-features = false, features = ["full_encoding"] }
+tokio-native-tls = "0.3"
 
 [target.'cfg(windows)'.dependencies]
-windows = { version = "0.61", features = ["Win32_Foundation", "Win32_Security_Cryptography"] }
+windows = { version = "0.61", features = ["Win32_Foundation", "Win32_Security_Cryptography", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 
 [dev-dependencies]
 wiremock = "0.6"

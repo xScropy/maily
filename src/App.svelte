@@ -1,5 +1,8 @@
 <script lang="ts">
   import { listen } from '@tauri-apps/api/event';
+  import { getCurrentWindow } from '@tauri-apps/api/window';
+  import { tintOf } from './lib/glass';
+  import { api } from './lib/api';
   import { app } from './lib/state.svelte';
   import Scene from './lib/components/Scene.svelte';
   import TitleBar from './lib/components/TitleBar.svelte';
@@ -20,7 +23,25 @@
   let systemDark = $state(night.matches);
   night.addEventListener('change', (e) => (systemDark = e.matches));
   const dark = $derived(app.settings.theme === 'auto' ? systemDark : app.settings.theme === 'dark');
-  $effect(() => { document.documentElement.dataset.theme = dark ? 'dark' : 'light'; });
+  const tint = $derived(tintOf(app.settings.tint));
+  $effect(() => {
+    const root = document.documentElement;
+    root.dataset.theme = dark ? 'dark' : 'light';
+    root.dataset.glass = app.settings.glass;
+    root.style.setProperty('--h', String(tint.hue));
+    root.style.setProperty('--c', String(tint.strength));
+    root.style.setProperty('--see', String(app.settings.clarity / 100));
+  });
+  // Windows tints its own frosting to match. "auto" hands the choice back to Windows.
+  $effect(() => {
+    const t = app.settings.theme;
+    if (app.ready) void getCurrentWindow().setTheme(t === 'auto' ? null : t);
+  });
+
+  $effect(() => {
+    const glass = app.settings.glass;
+    if (app.ready) void api.setGlass(glass).catch(() => {});
+  });
 
   const lists = ['inbox', 'suggested', 'starred', 'snoozed', 'sent', 'archive', 'trash', 'search'];
   const isList = $derived(lists.includes(app.view));
@@ -62,8 +83,8 @@
 </script>
 
 <svelte:window onkeydown={keys} />
-<Scene {dark} />
-<div class="shell">
+{#if app.settings.glass === 'scene'}<Scene {dark} hue={tint.hue} strength={tint.strength} />{/if}
+<div class={['shell', { painted: app.settings.glass === 'scene' }]}>
   <TitleBar />
   {#if app.ready}
     <main class={{ two: isList && app.accounts.length > 0, reading: !!app.open }}>
@@ -81,7 +102,8 @@
 <Toasts />
 
 <style>
-  .shell { height: 100vh; display: grid; grid-template-rows: auto minmax(0, 1fr); }
+  .shell { background: var(--wash); height: 100vh; display: grid; grid-template-rows: auto minmax(0, 1fr); }
+  .shell.painted { background: none; }
   main { display: grid; grid-template-columns: 208px minmax(0, 1fr); gap: var(--gap); padding: 2px 12px 12px; min-height: 0; }
   main.two { grid-template-columns: 208px minmax(290px, 380px) minmax(0, 1fr); }
   @media (max-width: 1020px) {

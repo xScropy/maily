@@ -3,7 +3,9 @@
 pub mod demo;
 mod gmail;
 mod graph;
+pub mod imap;
 pub mod parse;
+pub mod wire;
 
 use crate::auth::Net;
 use crate::error::Result;
@@ -32,6 +34,7 @@ pub async fn next_page(net: &Net, store: &Store, a: &Account, cursor: Option<&st
     match a.provider {
         ProviderKind::Google => gmail::next_page(net, store, a, cursor).await,
         ProviderKind::Microsoft => graph::next_page(net, store, a, cursor).await,
+        ProviderKind::Imap => imap::next_page(net, store, a, cursor).await,
         ProviderKind::Demo => Ok(Batch { cursor: "demo".into(), ..Default::default() }),
     }
 }
@@ -40,15 +43,17 @@ pub async fn apply(net: &Net, a: &Account, remote_id: &str, kind: ActionKind) ->
     match a.provider {
         ProviderKind::Google => gmail::apply(net, a, remote_id, kind).await,
         ProviderKind::Microsoft => graph::apply(net, a, remote_id, kind).await,
+        ProviderKind::Imap => imap::apply(net, a, remote_id, kind).await,
         ProviderKind::Demo => Ok(()),
     }
 }
 
 /// Sends a finished message. `thread` is the provider's own conversation id.
-pub async fn send(net: &Net, a: &Account, mime: Vec<u8>, thread: Option<&str>) -> Result<()> {
+pub async fn send(net: &Net, a: &Account, to: &[String], mime: Vec<u8>, thread: Option<&str>) -> Result<()> {
     match a.provider {
         ProviderKind::Google => gmail::send(net, a, mime, thread).await,
         ProviderKind::Microsoft => graph::send(net, a, mime).await,
+        ProviderKind::Imap => imap::send(net, a, to, &mime).await,
         ProviderKind::Demo => Ok(()),
     }
 }
@@ -72,6 +77,7 @@ pub async fn attachment(net: &Net, a: &Account, remote_id: &str, att: &Attachmen
     match a.provider {
         ProviderKind::Google => gmail::attachment(net, a, remote_id, att).await,
         ProviderKind::Microsoft => graph::attachment(net, a, remote_id, att).await,
+        ProviderKind::Imap => imap::attachment(net, a, remote_id, att).await,
         ProviderKind::Demo => Ok(demo::attachment(att)),
     }
 }
@@ -80,6 +86,7 @@ pub async fn search(net: &Net, a: &Account, query: &str) -> Result<Vec<RemoteMes
     match a.provider {
         ProviderKind::Google => gmail::search(net, a, query).await,
         ProviderKind::Microsoft => graph::search(net, a, query).await,
+        ProviderKind::Imap => imap::search(net, a, query).await,
         ProviderKind::Demo => Ok(vec![]),
     }
 }

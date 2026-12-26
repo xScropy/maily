@@ -1,6 +1,8 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import Plus from '@lucide/svelte/icons/plus';
   import { api, type Provider, type Settings } from '../api';
+  import { tintOf, tints } from '../glass';
   import { app } from '../state.svelte';
 
   let adding = $state<Provider | null>(null);
@@ -13,6 +15,7 @@
   let error = $state('');
 
   async function add(p: Provider) {
+    if (p === 'imap') { gmail = true; error = ''; return; }
     if (p === 'google' && !app.googleReady) return edit('google');
     if (p === 'microsoft' && !app.microsoftReady) return edit('microsoft');
     adding = p;
@@ -23,7 +26,28 @@
       app.toast(`${a.email} is connected`);
     } catch (e) { app.fail(e); } finally { adding = null; }
   }
-  function edit(p: 'google' | 'microsoft') { editing = p; id = ''; secret = ''; error = ''; }
+  // Opens by itself for the first account, so there is one step less.
+  let gmail = $state(untrack(() => !app.accounts.length));
+  let address = $state('');
+  let code = $state('');
+  let busy = $state(false);
+  const letters = $derived(code.replace(/\s/g, ''));
+  async function addGmail() {
+    busy = true;
+    error = '';
+    try {
+      // "name" alone is enough for a Gmail address.
+      const email = address.trim().includes('@') ? address.trim() : `${address.trim()}@gmail.com`;
+      const a = await api.addGmail(email, code);
+      gmail = false; address = ''; code = '';
+      await app.reload();
+      await app.refresh();
+      app.toast(`${a.email} is connected. Your mail is coming in.`);
+    } catch (e) { error = String(e); } finally { busy = false; }
+  }
+  const visit = (url: string) => api.openLink(url).catch((e) => app.fail(e));
+
+  function edit(p: 'google' | 'microsoft') { editing = p; gmail = false; id = ''; secret = ''; error = ''; }
   async function saveId() {
     if (!editing) return;
     try {
@@ -45,6 +69,13 @@
     app.settings = { ...app.settings, [key]: value };
     try { await api.saveSettings($state.snapshot(app.settings)); } catch (e) { app.fail(e); }
   }
+  // Shows at once, saves when the slider rests.
+  let resting: ReturnType<typeof setTimeout>;
+  function slide<K extends keyof Settings>(key: K, value: Settings[K]) {
+    app.settings = { ...app.settings, [key]: value };
+    clearTimeout(resting);
+    resting = setTimeout(() => void set(key, value), 300);
+  }
   const switches: [keyof Settings, string, string][] = [
     ['notifyImportant', 'Notify me about important mail', 'Other mail arrives quietly.'],
     ['closeToTray', 'Keep checking after I close the window', 'Maily stays next to the clock and uses very little memory.'],
@@ -60,8 +91,8 @@
     <div class="item">
       <i style:background={a.color}></i>
       <div class="text"><span class="clip">{a.email}</span>
-        <span class={['muted small', { bad: a.status === 'reauth' || a.status === 'error' }]}>{a.statusDetail || { google: 'Gmail', microsoft: 'Outlook', demo: 'Made-up mail for trying things out' }[a.provider]}</span></div>
-      {#if a.status === 'reauth'}<button class="btn small main" onclick={() => add(a.provider)}>Sign in again</button>{/if}
+        <span class={['muted small', { bad: a.status === 'reauth' || a.status === 'error' }]}>{a.statusDetail || { google: 'Gmail', imap: 'Gmail', microsoft: 'Outlook', demo: 'Made-up mail for trying things out' }[a.provider]}</span></div>
+      {#if a.status === 'reauth'}<button class="btn small main" onclick={() => { address = a.email; void add(a.provider); }}>Sign in again</button>{/if}
       <button class="btn small" onclick={() => { signing = signing === a.id ? null : a.id; signature = a.signature; }}>Signature</button>
       {#if removing === a.id}<button class="btn small" onclick={() => (removing = null)}>Keep</button><button class="btn small danger" onclick={() => remove(a.id)}>Remove from Maily</button>
       {:else}<button class="btn small" onclick={() => (removing = a.id)}>Remove</button>{/if}
@@ -71,14 +102,33 @@
     {/if}
   {/each}
   <div class="acts">
-    <button class="btn" disabled={!!adding} onclick={() => add('google')}><Plus size={16} />{adding === 'google' ? 'Finish in your browser' : 'Add Gmail'}</button>
+    <button class="btn" onclick={() => { gmail = !gmail; editing = null; error = ''; }} aria-expanded={gmail}><Plus size={16} />Add Gmail</button>
     <button class="btn" disabled={!!adding} onclick={() => add('microsoft')}><Plus size={16} />{adding === 'microsoft' ? 'Finish in your browser' : 'Add Outlook'}</button>
     {#if !app.accounts.length}<button class="btn" onclick={() => add('demo')}>Try with made-up mail</button>{/if}
   </div>
 
+  {#if gmail}
+    <form class="box" onsubmit={(e) => { e.preventDefault(); void addGmail(); }}>
+      <!-- svelte-ignore a11y_autofocus -->
+      <label>Gmail address<input class="field" placeholder="name@gmail.com" bind:value={address} autofocus autocomplete="off" spellcheck="false" /></label>
+      <div class="get">
+        <p>Google doesn't let other apps use your normal password. It gives you a separate one for Maily instead:</p>
+        <ol>
+          <li><button type="button" class="btn small" onclick={() => visit('https://myaccount.google.com/apppasswords')}>Open Google</button> and sign in as usual.</li>
+          <li>Type <b>Maily</b> as the name and press <b>Create</b>.</li>
+          <li>Copy the 16 letters Google shows and paste them here.</li>
+        </ol>
+      </div>
+      <label>App password<input class="field code" type="password" placeholder="16 letters from Google" bind:value={code} autocomplete="off" /></label>
+      {#if error}<p class="bad" role="alert">{error}</p>{/if}
+      <div class="acts"><button class="btn main" type="submit" disabled={busy || !address.trim() || !letters}>{busy ? 'Connecting' : 'Connect Gmail'}</button><button class="btn" type="button" onclick={() => (gmail = false)}>Cancel</button></div>
+      <p class="muted small">If Google says app passwords aren't available, <button type="button" class="link" onclick={() => visit('https://myaccount.google.com/signinoptions/twosv')}>turn on 2-Step Verification</button> first. The password is stored encrypted on this computer.</p>
+    </form>
+  {/if}
+
   {#if editing}
     <form class="box" onsubmit={(e) => { e.preventDefault(); void saveId(); }}>
-      <p>{editing === 'google' ? 'Before the first Gmail account, Maily needs your own Google app ID. The setup guide in docs/SETUP.md walks you through it.' : 'Before the first Outlook account, Maily needs your own Microsoft app ID. The setup guide in docs/SETUP.md walks you through it.'}</p>
+      <p>{editing === 'google' ? 'This is only needed if you want Maily to create Google Calendar meetings by itself. The setup guide in docs/SETUP.md walks you through it.' : 'Microsoft doesn\'t let apps sign in with a password any more. Outlook needs an app ID, which you set up once. The guide in docs/SETUP.md walks you through it.'}</p>
       <!-- svelte-ignore a11y_autofocus -->
       <label>{editing === 'google' ? 'Client ID' : 'Application (client) ID'}<input class="field" bind:value={id} autofocus autocomplete="off" spellcheck="false" /></label>
       {#if editing === 'google'}<label>Client secret<input class="field" type="password" bind:value={secret} autocomplete="off" /></label>{/if}
@@ -87,9 +137,10 @@
       <p class="muted small">Stored encrypted on this computer.</p>
     </form>
   {:else}
-    <p class="ids small muted">App IDs:
-      <button class="link" onclick={() => edit('google')}>{app.googleReady ? 'Change Google' : 'Set up Google'}</button>
-      <button class="link" onclick={() => edit('microsoft')}>{app.microsoftReady ? 'Change Microsoft' : 'Set up Microsoft'}</button></p>
+    <p class="ids small muted">Advanced:
+      <button class="link" onclick={() => (app.googleReady ? add('google') : edit('google'))}>Add Gmail with a Google app ID</button>
+      {#if app.googleReady}<button class="link" onclick={() => edit('google')}>Change Google app ID</button>{/if}
+      {#if app.microsoftReady}<button class="link" onclick={() => edit('microsoft')}>Change Microsoft app ID</button>{/if}</p>
   {/if}
 
   <h3>Appearance</h3>
@@ -98,6 +149,24 @@
       <button class={{ at: app.settings.theme === v }} role="radio" aria-checked={app.settings.theme === v} onclick={() => set('theme', v)}>{label}</button>
     {/each}
   </div>
+
+  <h3>Glass</h3>
+  <div class="choice" role="radiogroup" aria-label="Behind the glass">
+    {#each [['desktop', 'Frosted desktop'], ['clear', 'Clear desktop'], ['scene', 'Painted hills']] as const as [v, label] (v)}
+      <button role="radio" aria-checked={app.settings.glass === v} class={{ at: app.settings.glass === v }} onclick={() => set('glass', v)}>{label}</button>
+    {/each}
+  </div>
+  <div class="tints" role="radiogroup" aria-label="Glass colour">
+    {#each tints as t (t.id)}
+      <button role="radio" aria-checked={app.settings.tint === t.id} class={{ at: app.settings.tint === t.id }} onclick={() => set('tint', t.id)}>
+        <i style:background="linear-gradient(150deg, oklch(0.86 {0.1 * t.strength} {t.hue}), oklch(0.6 {0.14 * t.strength} {t.hue}))"></i>{t.label}
+      </button>
+    {/each}
+  </div>
+  <label class="slide"><span>Your own colour</span>
+    <input class="hue" type="range" min="0" max="360" value={tintOf(app.settings.tint).hue} oninput={(e) => slide('tint', `h:${e.currentTarget.value}`)} /></label>
+  <label class="slide"><span>See-through</span>
+    <input type="range" min="0" max="100" value={app.settings.clarity} oninput={(e) => slide('clarity', +e.currentTarget.value)} /></label>
 
   <h3>Behaviour</h3>
   {#each switches as [key, label, note] (key)}
@@ -129,12 +198,26 @@
   .box { display: grid; gap: 12px; justify-items: start; padding: 18px; margin-top: 12px; border-radius: 16px; background: var(--raised); }
   .box label { display: grid; gap: 5px; width: 100%; font-size: 13px; font-weight: 500; }
   .box .acts { margin: 0; }
+  .get { display: grid; gap: 8px; line-height: 1.6; }
+  ol { margin: 0; padding-inline-start: 20px; display: grid; gap: 6px; }
+  .get b { font-weight: 600; }
+  .code { letter-spacing: 0.08em; }
   .ids { margin-top: 12px; }
   .link { color: var(--accent); font-weight: 500; margin-inline-start: 6px; }
   .choice { display: inline-flex; gap: 3px; padding: 3px; border-radius: var(--radius-m); background: var(--raised); box-shadow: inset 0 0 0 1px var(--line); }
   .choice button { padding: 6px 15px; border-radius: 10px; }
   .choice button:hover { background: var(--hover); }
   .choice button.at { background: var(--accent); color: var(--accent-ink); font-weight: 500; }
+  .tints { display: flex; flex-wrap: wrap; gap: 4px; margin: 14px 0 6px -8px; }
+  .tints button { display: grid; justify-items: center; gap: 6px; width: 66px; padding: 8px 0; border-radius: var(--radius-m); font-size: 12.5px; }
+  .tints button:hover { background: var(--hover); }
+  .tints button.at { background: var(--picked); font-weight: 500; }
+  .tints i { width: 34px; height: 34px; border-radius: 50%; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), inset 0 0 0 1px var(--line); }
+  .slide { display: flex; align-items: center; gap: 18px; padding: 6px 0; }
+  .slide span { width: 130px; flex: none; }
+  .slide input { flex: 1; max-width: 340px; accent-color: var(--accent); }
+  .hue { appearance: none; height: 10px; border-radius: 9px; background: linear-gradient(90deg in oklch longer hue, oklch(0.72 0.14 0), oklch(0.72 0.14 360)); }
+  .hue::-webkit-slider-thumb { appearance: none; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 3px var(--accent), 0 2px 6px rgba(0, 0, 0, 0.35); }
   .switch { display: flex; align-items: center; gap: 20px; width: 100%; padding: 9px 0; }
   .knob { position: relative; width: 42px; height: 25px; border-radius: 99px; background: color-mix(in srgb, var(--ink-2) 45%, transparent); transition: background 0.2s; flex: none; }
   .knob::after { content: ''; position: absolute; inset: 3px auto auto 3px; width: 19px; height: 19px; border-radius: 50%; background: #fff; transition: translate 0.2s var(--ease); }

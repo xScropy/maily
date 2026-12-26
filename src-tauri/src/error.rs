@@ -17,6 +17,9 @@ pub enum Error {
     CursorExpired,
     #[error("Couldn't reach the mail service. Check your internet connection.")]
     Network(#[from] reqwest::Error),
+    /// The connection failed before anything was changed or sent.
+    #[error("Couldn't reach Gmail. Check your internet connection.")]
+    Offline,
     #[error("The local mail database had a problem: {0}")]
     Db(#[from] rusqlite::Error),
     #[error("Unexpected data: {0}")]
@@ -35,7 +38,7 @@ impl Error {
     /// True when trying the same request later could work.
     pub fn is_temporary(&self) -> bool {
         match self {
-            Self::Network(_) | Self::Reauth | Self::Db(_) => true,
+            Self::Network(_) | Self::Offline | Self::Reauth | Self::Db(_) => true,
             Self::Api { status, .. } => matches!(status, 408 | 429 | 500..=599),
             _ => false,
         }

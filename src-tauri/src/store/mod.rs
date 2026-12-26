@@ -118,6 +118,11 @@ impl Store {
         Ok(())
     }
 
+    pub fn set_name_if_empty(&self, id: &str, name: &str) -> Result<()> {
+        self.db().execute("UPDATE accounts SET name=?2 WHERE id=?1 AND name=''", [id, name])?;
+        Ok(())
+    }
+
     pub fn set_signature(&self, id: &str, signature: &str) -> Result<()> {
         self.db().execute("UPDATE accounts SET signature=?2 WHERE id=?1", [id, signature])?;
         Ok(())

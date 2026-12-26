@@ -1,6 +1,6 @@
 <script lang="ts">
   // The view behind the glass. The sun or moon stands where the hour puts it.
-  let { dark }: { dark: boolean } = $props();
+  let { dark, hue, strength }: { dark: boolean; hue: number; strength: number } = $props();
   let hour = $state(new Date().getHours() + new Date().getMinutes() / 60);
   $effect(() => {
     const t = setInterval(() => (hour = new Date().getHours() + new Date().getMinutes() / 60), 600_000);
@@ -12,7 +12,7 @@
   const y = $derived(430 - Math.sin(Math.min(1, Math.max(0, along)) * Math.PI) * 300);
 </script>
 
-<svg class="scene" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+<svg class="scene" style:filter={hue === 5 && strength === 1 ? undefined : `hue-rotate(${hue - 5}deg) saturate(${strength})`} viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
   <defs>
     <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
       {#if dark}
