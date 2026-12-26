@@ -10,6 +10,7 @@ A light Windows app for Gmail and Outlook. It tells you what needs you, sets the
 
 [![Build](https://github.com/xScropy/maily/actions/workflows/build.yml/badge.svg)](https://github.com/xScropy/maily/actions/workflows/build.yml)
 ![Windows 10 and 11](https://img.shields.io/badge/Windows-10%20%C2%B7%2011-8c3a5b)
+[![MIT license](https://img.shields.io/badge/license-MIT-6f7fc4)](LICENSE)
 ![Tauri 2](https://img.shields.io/badge/Tauri-2-d99136)
 ![Rust](https://img.shields.io/badge/Rust-3f6e5a)
 ![Svelte 5](https://img.shields.io/badge/Svelte-5-a8322f)
@@ -142,6 +143,7 @@ Google only lets other apps in with such an app password, not with your normal o
 - Outlook mail that rules move into your own folders isn't shown.
 - Outlook accounts can send about 2.8 MB of attachments, Gmail accounts about 24 MB.
 - Drafts and snoozes stay on this computer.
+- This is an early version. If something looks wrong, [open an issue](https://github.com/xScropy/maily/issues), and leave out private details from your mail.
 
 ## Development
 
@@ -175,3 +177,9 @@ src-tauri/src/          Everything else, in Rust
 ```
 
 GitHub Actions tests and builds every change. Pushing a tag such as `v0.1.0` prepares a draft release with the installer.
+
+## License
+
+[MIT](LICENSE). Use it, change it and share it, as long as the copyright notice stays with it.
+
+Maily is an independent project. It isn't made or endorsed by Google or Microsoft. Gmail, Google Meet and Outlook are trademarks of their owners.

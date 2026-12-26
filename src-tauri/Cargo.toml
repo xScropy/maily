@@ -5,6 +5,7 @@ description = "A cozy, lightweight mail app for Gmail, Outlook and Google Meet"
 edition = "2021"
 rust-version = "1.88"
 repository = "https://github.com/xScropy/maily"
+license = "MIT"
 
 [lib]
 name = "maily_lib"
