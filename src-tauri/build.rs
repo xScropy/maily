@@ -27,6 +27,7 @@ fn main() {
         "save_app_id",
         "add_account",
         "add_gmail",
+        "copied_app_password",
         "remove_account",
         "set_signature",
         "save_settings",

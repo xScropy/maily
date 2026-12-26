@@ -15,7 +15,7 @@
   let error = $state('');
 
   async function add(p: Provider) {
-    if (p === 'imap') { gmail = true; error = ''; return; }
+    if (p === 'imap') return openGmailForm(address);
     if (p === 'google' && !app.googleReady) return edit('google');
     if (p === 'microsoft' && !app.microsoftReady) return edit('microsoft');
     adding = p;
@@ -31,24 +31,54 @@
   let address = $state('');
   let code = $state('');
   let busy = $state(false);
+  let byHand = $state(false);
+  /** Set while Google's page is open in the browser. Holds what was on the clipboard before. */
+  let waiting = $state<{ before: string | null } | null>(null);
+  let addressInput = $state<HTMLInputElement>();
   const letters = $derived(code.replace(/\s/g, ''));
+  // "name" alone is enough for a Gmail address.
+  const email = $derived(address.trim().includes('@') ? address.trim() : address.trim() && `${address.trim()}@gmail.com`);
+
+  function openGmailForm(prefill = '') {
+    gmail = true; editing = null; error = ''; address = prefill; code = ''; waiting = null; byHand = false;
+  }
+  async function toGoogle() {
+    if (!email) return addressInput?.focus();
+    error = '';
+    const before = await api.copiedAppPassword().catch(() => null);
+    // Opens the app password page for exactly this account, even with several signed in.
+    await visit(`https://accounts.google.com/AccountChooser?Email=${encodeURIComponent(email)}&continue=${encodeURIComponent('https://myaccount.google.com/apppasswords')}`);
+    waiting = { before };
+  }
+  // Coming back to Maily with a fresh app password on the clipboard is all it takes.
+  async function returned() {
+    if (!waiting || busy || !gmail) return;
+    const found = await api.copiedAppPassword().catch(() => null);
+    if (!found || found === waiting?.before) return;
+    waiting = { before: found };
+    code = found;
+    await addGmail();
+  }
   async function addGmail() {
+    if (busy) return;
     busy = true;
     error = '';
     try {
-      // "name" alone is enough for a Gmail address.
-      const email = address.trim().includes('@') ? address.trim() : `${address.trim()}@gmail.com`;
       const a = await api.addGmail(email, code);
-      gmail = false; address = ''; code = '';
       await app.reload();
       await app.refresh();
       app.toast(`${a.email} is connected. Your mail is coming in.`);
-    } catch (e) { error = String(e); } finally { busy = false; }
+      // Ready for the next account.
+      openGmailForm();
+      addressInput?.focus();
+    } catch (e) { error = String(e); } finally { busy = false; code = ''; }
   }
+  const visit = (url: string) => api.openLink(url).catch((e) => app.fail(e));
+
   // With an app ID in place, adding Gmail is just Google's own sign-in page.
   function addAnyGmail() {
     if (app.googleReady) return void add('google');
-    gmail = !gmail; editing = null; error = '';
+    if (gmail) gmail = false; else openGmailForm();
   }
   // Google offers the ID and secret as a small file, which saves copying two long texts.
   async function readFile(f: File | undefined) {
@@ -59,8 +89,6 @@
       id = j.installed.client_id; secret = j.installed.client_secret ?? ''; error = '';
     } catch { error = 'That isn\'t the file for a desktop app from Google.'; }
   }
-  const visit = (url: string) => api.openLink(url).catch((e) => app.fail(e));
-
   function edit(p: 'google' | 'microsoft') { editing = p; gmail = false; id = ''; secret = ''; error = ''; }
   async function saveId() {
     if (!editing) return;
@@ -97,6 +125,7 @@
   ];
 </script>
 
+<svelte:window onfocus={returned} />
 <section class="glass scroll page" aria-label="Settings">
   <h2>Settings</h2>
 
@@ -122,23 +151,31 @@
   </div>
 
   {#if gmail}
-    <form class="box" onsubmit={(e) => { e.preventDefault(); void addGmail(); }}>
-      <p><button type="button" class="btn small main" onclick={() => edit('google')}>Sign in with Google's page</button></p>
-      <p class="muted small">Your normal email and password, on Google's own page. Google asks for a one-time setup first. To skip that, use an app password:</p>
+    <form class="box" onsubmit={(e) => { e.preventDefault(); void (byHand && letters ? addGmail() : toGoogle()); }}>
       <!-- svelte-ignore a11y_autofocus -->
-      <label>Gmail address<input class="field" placeholder="name@gmail.com" bind:value={address} autofocus autocomplete="off" spellcheck="false" /></label>
-      <div class="get">
-        <p>Google doesn't let other apps use your normal password. It gives you a separate one for Maily instead:</p>
-        <ol>
-          <li><button type="button" class="btn small" onclick={() => visit('https://myaccount.google.com/apppasswords')}>Open Google</button> and sign in as usual.</li>
-          <li>Type <b>Maily</b> as the name and press <b>Create</b>.</li>
-          <li>Copy the 16 letters Google shows and paste them here.</li>
-        </ol>
-      </div>
-      <label>App password<input class="field code" type="password" placeholder="16 letters from Google" bind:value={code} autocomplete="off" /></label>
+      <label>Gmail address<input class="field" placeholder="name@gmail.com" bind:this={addressInput} bind:value={address} oninput={() => (waiting = null)} autofocus autocomplete="off" spellcheck="false" /></label>
+      {#if waiting}
+        <div class="get" role="status">
+          <p>Google is open in your browser, on this account.</p>
+          <ol>
+            <li>Type <b>Maily</b> as the name and press <b>Create</b>.</li>
+            <li>Select the 16 letters and copy them.</li>
+            <li>Come back here. Maily connects by itself.</li>
+          </ol>
+        </div>
+      {/if}
       {#if error}<p class="bad" role="alert">{error}</p>{/if}
-      <div class="acts"><button class="btn main" type="submit" disabled={busy || !address.trim() || !letters}>{busy ? 'Connecting' : 'Connect Gmail'}</button><button class="btn" type="button" onclick={() => (gmail = false)}>Cancel</button></div>
-      <p class="muted small">If Google says app passwords aren't available, <button type="button" class="link" onclick={() => visit('https://myaccount.google.com/signinoptions/twosv')}>turn on 2-Step Verification</button> first. The password is stored encrypted on this computer.</p>
+      <div class="acts">
+        <button class={['btn', { main: !byHand }]} type="button" disabled={busy || !email} onclick={toGoogle}>{busy ? 'Connecting' : waiting ? 'Open Google again' : 'Continue with Google'}</button>
+        <button class="btn" type="button" onclick={() => (gmail = false)}>{app.accounts.length ? 'Done' : 'Cancel'}</button>
+      </div>
+      {#if byHand}
+        <label>App password<input class="field code" type="password" placeholder="16 letters from Google" bind:value={code} autocomplete="off" /></label>
+        <button class="btn main" type="submit" disabled={busy || !email || !letters}>Connect Gmail</button>
+      {/if}
+      <p class="muted small">Free, and nothing to set up. Google gives Maily its own password, because it doesn't let other apps use yours.
+        {#if !byHand}<button type="button" class="link" onclick={() => (byHand = true)}>Paste it myself</button>{/if}</p>
+      <p class="muted small">If Google says app passwords aren't available, <button type="button" class="link" onclick={() => visit('https://myaccount.google.com/signinoptions/twosv')}>turn on 2-Step Verification</button> first.</p>
     </form>
   {/if}
 
@@ -154,7 +191,7 @@
     </form>
   {:else}
     <p class="ids small muted">Advanced:
-      {#if app.googleReady}<button class="link" onclick={() => { gmail = true; error = ''; }}>Add Gmail with an app password</button>{:else}<button class="link" onclick={() => edit('google')}>Set up Google's sign-in page</button>{/if}
+      {#if app.googleReady}<button class="link" onclick={() => openGmailForm()}>Add Gmail with an app password</button>{:else}<button class="link" onclick={() => edit('google')}>Set up Google's sign-in page</button>{/if}
       {#if app.googleReady}<button class="link" onclick={() => edit('google')}>Change Google app ID</button>{/if}
       {#if app.microsoftReady}<button class="link" onclick={() => edit('microsoft')}>Change Microsoft app ID</button>{/if}</p>
   {/if}

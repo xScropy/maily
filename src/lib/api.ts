@@ -80,6 +80,7 @@ export const api = {
     invoke<void>('save_app_id', { provider, clientId, clientSecret }),
   addAccount: (provider: Provider) => invoke<Account>('add_account', { provider }),
   addGmail: (email: string, password: string) => invoke<Account>('add_gmail', { email, password }),
+  copiedAppPassword: () => invoke<string | null>('copied_app_password'),
   openCalendar: (meeting: NewMeeting | null) => invoke<void>('open_calendar', { meeting }),
   removeAccount: (id: string) => invoke<void>('remove_account', { id }),
   setSignature: (id: string, signature: string) => invoke<void>('set_signature', { id, signature }),

@@ -1,4 +1,5 @@
 mod auth;
+mod clipboard;
 mod commands;
 mod error;
 mod meet;
@@ -106,6 +107,7 @@ pub fn run() {
             commands::save_app_id,
             commands::add_account,
             commands::add_gmail,
+            commands::copied_app_password,
             commands::remove_account,
             commands::set_signature,
             commands::save_settings,

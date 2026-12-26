@@ -4,10 +4,12 @@
 
 Google doesn't let other apps use your normal password. Instead it gives you a separate **app password** for each app. You do this once per Gmail account and it takes about a minute.
 
-1. In Maily, open **Settings** and choose **Add Gmail**. Type your Gmail address.
-2. Press **Open Google** and sign in as usual.
-3. Type **Maily** as the name and press **Create**.
-4. Copy the 16 letters Google shows, paste them into Maily, and press **Connect Gmail**.
+1. In Maily, open **Settings**, choose **Add Gmail**, type your address and press **Continue with Google**.
+2. Google opens on that account. Sign in as usual if it asks.
+3. Type **Maily** as the name, press **Create**, and copy the 16 letters.
+4. Go back to Maily. It picks up the letters and connects by itself, then is ready for the next account.
+
+Maily looks at the clipboard only while it is waiting in this form, uses only text shaped like an app password, and clears it afterwards.
 
 If Google says app passwords aren't available, turn on [2-Step Verification](https://myaccount.google.com/signinoptions/twosv) first. Some work and school accounts don't allow app passwords at all.
 

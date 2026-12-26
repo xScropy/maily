@@ -360,10 +360,18 @@ pub async fn add_account(handle: AppHandle, app: S<'_>, provider: ProviderKind) 
     Ok(account)
 }
 
+/// An app password that is on the clipboard, if there is one.
+#[tauri::command(async)]
+pub fn copied_app_password() -> Option<String> {
+    crate::clipboard::copied_app_password()
+}
+
 /// Adds Gmail with an app password.
 #[tauri::command]
 pub async fn add_gmail(app: S<'_>, email: String, password: String) -> Result<Account> {
     let account = providers::imap::connect(&app.engine.net, &app.engine.store, &email, &password).await?;
+    // It is saved now, so it should not stay behind on the clipboard.
+    crate::clipboard::forget_app_password(&password.split_whitespace().collect::<String>());
     app.engine.poke_sync();
     Ok(account)
 }
