@@ -10,6 +10,10 @@
   let images = $state(false);
   let remote = $state(false);
   let height = $state(80);
+  // Safari's engine, used on macOS and Linux, ignores our click handling in a frame without this
+  // permission. Nothing in the email can use it: the cleaner removes scripts and the page's own
+  // policy forbids them.
+  const sandbox = app.platform === 'windows' ? 'allow-same-origin' : 'allow-same-origin allow-scripts';
   let hovered = $state('');
   let doubt = $state<{ url: string; shown: string } | null>(null);
   let watcher: ResizeObserver | undefined;
@@ -80,7 +84,7 @@
     <button class="btn small" onclick={() => (doubt = null)}>Don't open</button><button class="btn small" onclick={() => doubt && go(doubt.url)}>Open anyway</button>
   </div>
 {/if}
-<iframe title="Email" sandbox="allow-same-origin" srcdoc={html} style:height="{height}px" onload={ready}></iframe>
+<iframe title="Email" {sandbox} srcdoc={html} style:height="{height}px" onload={ready}></iframe>
 {#if hovered}<div class="where clip">{hovered}</div>{/if}
 
 <style>

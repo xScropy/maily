@@ -1,6 +1,7 @@
 mod auth;
 mod clipboard;
 mod commands;
+mod desktop;
 mod error;
 mod meet;
 mod model;
@@ -12,7 +13,6 @@ mod sync;
 #[cfg(test)]
 mod tests;
 mod triage;
-mod windows;
 
 use error::Result;
 use std::path::PathBuf;
@@ -63,7 +63,7 @@ pub fn run() {
     let mut builder = tauri::Builder::default();
     // A second start brings the first one forward, unless it was given its own mailbox.
     if std::env::var_os("MAILY_DATA").is_none() {
-        builder = builder.plugin(tauri_plugin_single_instance::init(|app, _, _| windows::show_main(app)));
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, _, _| desktop::show_main(app)));
     }
     let app = builder
         .plugin(tauri_plugin_dialog::init())
@@ -73,11 +73,15 @@ pub fn run() {
             let handle = app.handle().clone();
             let store = Arc::new(store::Store::open(&data_dir(&handle)?.join("maily.db"))?);
             let net = auth::Net::new(store.clone(), auth::Endpoints::default())?;
+            // Starts with the made-up mailbox, for a first look or for screenshots.
+            if std::env::var_os("MAILY_DEMO").is_some() && store.accounts()?.is_empty() {
+                providers::demo::install(&store)?;
+            }
             let events = handle.clone();
             let engine = Engine::new(store, net, move |e| on_event(&events, e));
             app.manage(commands::App::new(engine.clone()));
-            windows::tray(&handle)?;
-            windows::show_main(&handle);
+            desktop::tray(&handle)?;
+            desktop::show_main(&handle);
             tauri::async_runtime::spawn(engine.run());
             Ok(())
         })
@@ -124,7 +128,7 @@ pub fn run() {
         .expect("Maily could not start");
 
     app.run(|app, event| match event {
-        RunEvent::WindowEvent { label, event: WindowEvent::Destroyed, .. } if label == "main" => windows::main_closed(app),
+        RunEvent::WindowEvent { label, event: WindowEvent::Destroyed, .. } if label == "main" => desktop::main_closed(app),
         // No exit code means the last window closed; Quit in the tray passes one.
         RunEvent::ExitRequested { code: None, api, .. } => {
             let stay = app.try_state::<commands::App>().and_then(|s| s.engine.store.settings().ok()).is_none_or(|s| s.close_to_tray);
@@ -132,6 +136,9 @@ pub fn run() {
                 api.prevent_exit();
             }
         }
+        // A click on the Dock icon.
+        #[cfg(target_os = "macos")]
+        RunEvent::Reopen { .. } => desktop::show_main(app),
         _ => {}
     });
 }

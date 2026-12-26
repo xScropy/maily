@@ -53,7 +53,7 @@ pub fn document(html: &str, text: &str, allow_images: bool, inline: &HashMap<Str
     let images = if allow_images { "data: https: http:" } else { "data:" };
     Document {
         html: format!(
-            "<!doctype html><html><head><meta charset=\"utf-8\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; img-src {images}; style-src 'unsafe-inline'\">\
+            "<!doctype html><html><head><meta charset=\"utf-8\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'none'; img-src {images}; style-src 'unsafe-inline'\">\
              <meta name=\"referrer\" content=\"no-referrer\"><style>{BASE}</style></head><body dir=\"auto\">{body}</body></html>"
         ),
         has_remote_images,

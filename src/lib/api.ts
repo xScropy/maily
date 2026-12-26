@@ -18,6 +18,7 @@ export interface Settings {
 }
 export interface Bootstrap {
   accounts: Account[]; settings: Settings; googleReady: boolean; microsoftReady: boolean; version: string;
+  platform: 'windows' | 'macos' | 'linux';
 }
 export interface Thread {
   id: string; accountId: string; from: Person; to: Person[]; subject: string; snippet: string; summary: string;

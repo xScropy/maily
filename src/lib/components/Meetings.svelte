@@ -25,7 +25,7 @@
     try { list = await api.meetings(); } catch (e) { list = []; problem = String(e); }
   }
   $effect(() => { void app.accounts.length; void load(); });
-  const days = $derived(Object.entries(Object.groupBy(list ?? [], (m) => dayName(m.start))));
+  const days = $derived([...(list ?? []).reduce((days, m) => days.set(dayName(m.start), [...(days.get(dayName(m.start)) ?? []), m]), new Map<string, Meeting[]>())]);
 
   function plan() {
     planning = true;
@@ -95,7 +95,7 @@
   {#if problem}<p class="error">{problem}</p>{/if}
   {#each days as [day, meetings] (day)}
     <h3>{day}</h3>
-    {#each meetings ?? [] as m (m.id + m.start)}
+    {#each meetings as m (m.id + m.start)}
       <div class="meet">
         <time>{clock(m.start)}<span class="muted">{clock(m.end)}</span></time>
         <div class="text"><b class="clip" dir="auto">{m.title}</b><span class="clip muted">{m.guests.length ? m.guests.join(', ') : 'No guests'}</span></div>

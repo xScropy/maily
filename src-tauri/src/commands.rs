@@ -5,7 +5,7 @@ use crate::error::{Error, Result};
 use crate::model::*;
 use crate::store::UndoSet;
 use crate::sync::Engine;
-use crate::{meet, outgoing, providers, render, windows};
+use crate::{desktop, meet, outgoing, providers, render};
 use base64::{engine::general_purpose::STANDARD, Engine as _};
 use serde::Serialize;
 use std::collections::{HashMap, VecDeque};
@@ -54,6 +54,8 @@ pub struct Bootstrap {
     google_ready: bool,
     microsoft_ready: bool,
     version: &'static str,
+    /// "windows", "macos" or "linux"
+    platform: &'static str,
 }
 
 #[tauri::command(async)]
@@ -66,6 +68,7 @@ pub fn bootstrap(app: S) -> Result<Bootstrap> {
         google_ready: ready(ProviderKind::Google),
         microsoft_ready: ready(ProviderKind::Microsoft),
         version: env!("CARGO_PKG_VERSION"),
+        platform: std::env::consts::OS,
     })
 }
 
@@ -177,11 +180,19 @@ pub async fn save_attachment(handle: AppHandle, app: S<'_>, id: String, attachme
     let path = path.into_path().map_err(|_| Error::user("That folder can't be used."))?;
     let data = providers::attachment(&app.engine.net, &account, &raw.remote_id, &att).await?;
     tokio::fs::write(&path, data).await?;
-    // Marks the file as coming from the internet, so Windows checks it before running it.
-    let mut zone = path.into_os_string();
-    zone.push(":Zone.Identifier");
-    let _ = tokio::fs::write(zone, "[ZoneTransfer]\r\nZoneId=3\r\n").await;
+    mark_as_downloaded(path).await;
     Ok(true)
+}
+
+/// Marks a file as coming from the internet, so the system checks it before running it.
+async fn mark_as_downloaded(path: std::path::PathBuf) {
+    if cfg!(windows) {
+        let mut zone = path.into_os_string();
+        zone.push(":Zone.Identifier");
+        let _ = tokio::fs::write(zone, "[ZoneTransfer]\r\nZoneId=3\r\n").await;
+    } else if cfg!(target_os = "macos") {
+        let _ = std::process::Command::new("xattr").args(["-w", "com.apple.quarantine", "0081;00000000;Maily;"]).arg(path).status();
+    }
 }
 
 /// Searches the servers for mail older than what is kept here. Returns how many were found.
@@ -355,7 +366,7 @@ pub async fn add_account(handle: AppHandle, app: S<'_>, provider: ProviderKind) 
         return Err(Error::user("A sign-in is already open in your browser. Finish it there, or wait five minutes."));
     };
     let account = app.engine.net.sign_in(provider, |url| open_outside(&handle, url)).await?;
-    windows::show_main(&handle);
+    desktop::show_main(&handle);
     app.engine.poke_sync();
     Ok(account)
 }
@@ -394,7 +405,7 @@ pub fn save_settings(app: S, settings: Settings) -> Result<()> {
 
 #[tauri::command(async)]
 pub fn set_glass(handle: AppHandle, glass: String) -> Result<()> {
-    windows::set_glass(&handle, &glass)
+    desktop::set_glass(&handle, &glass)
 }
 
 #[tauri::command(async)]
@@ -447,20 +458,20 @@ pub async fn start_meeting(handle: AppHandle, app: S<'_>, account: Option<String
     if let Some(a) = account.and_then(|id| app.engine.store.account(&id).ok()).filter(|a| a.provider == ProviderKind::Google) {
         link = meet::instant(&app.engine.net, &a).await?;
     }
-    windows::open_meet(&handle, &meet::meet_url(link.as_deref().unwrap_or("https://meet.google.com/new"))?)?;
+    desktop::open_meet(&handle, &meet::meet_url(link.as_deref().unwrap_or("https://meet.google.com/new"))?)?;
     Ok(link)
 }
 
 #[tauri::command]
 pub async fn join_meeting(handle: AppHandle, link: String) -> Result<()> {
-    windows::open_meet(&handle, &meet::meet_url(&link)?)
+    desktop::open_meet(&handle, &meet::meet_url(&link)?)
 }
 
 /// Opens Google Calendar in the call window with the meeting already filled in,
 /// or just the calendar when there is nothing to fill in.
 #[tauri::command]
 pub async fn open_calendar(handle: AppHandle, meeting: Option<NewMeeting>) -> Result<()> {
-    windows::open_meet(&handle, &meet::calendar_url(meeting.as_ref())?)
+    desktop::open_meet(&handle, &meet::calendar_url(meeting.as_ref())?)
 }
 
 // ---- links ----

@@ -14,6 +14,7 @@ class AppState {
   googleReady = $state(false);
   microsoftReady = $state(false);
   version = $state('');
+  platform = $state<Bootstrap['platform']>('windows');
 
   view = $state<View>('brief');
   account = $state<string | null>(null);
@@ -35,6 +36,7 @@ class AppState {
     this.googleReady = b.googleReady;
     this.microsoftReady = b.microsoftReady;
     this.version = b.version;
+    this.platform = b.platform;
     if (this.account && !b.accounts.some((a) => a.id === this.account)) this.account = null;
     this.ready = true;
   }

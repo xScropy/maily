@@ -401,7 +401,7 @@ pub struct Settings {
     pub notify_important: bool,
     /// Pictures from the internet. Suspicious mail keeps them hidden either way.
     pub show_pictures: bool,
-    /// "window" or "edge"
+    /// "window" or "edge" (a browser window)
     pub meet_mode: String,
     /// "desktop" (frosted) or "clear" to see through the window, "scene" for the painted background
     pub glass: String,
@@ -419,7 +419,8 @@ impl Default for Settings {
             notify_important: true,
             show_pictures: true,
             meet_mode: "window".into(),
-            glass: "desktop".into(),
+            // Linux has no common way to blur the desktop behind a window.
+            glass: if cfg!(target_os = "linux") { "scene" } else { "desktop" }.into(),
             tint: "dusk".into(),
             clarity: 60,
         }

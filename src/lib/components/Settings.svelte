@@ -118,6 +118,8 @@
     clearTimeout(resting);
     resting = setTimeout(() => void set(key, value), 300);
   }
+  const glasses = $derived<[Settings['glass'], string][]>([...(app.platform === 'linux' ? [] : [['desktop', 'Frosted desktop'] as [Settings['glass'], string]]), ['clear', 'Clear desktop'], ['scene', 'Painted hills']]);
+  const system = $derived({ windows: 'Windows', macos: 'macOS', linux: 'my system' }[app.platform]);
   const switches: [keyof Settings, string, string][] = [
     ['notifyImportant', 'Notify me about important mail', 'Other mail arrives quietly.'],
     ['closeToTray', 'Keep checking after I close the window', 'Maily stays next to the clock and uses very little memory.'],
@@ -198,14 +200,14 @@
 
   <h3>Appearance</h3>
   <div class="choice" role="radiogroup" aria-label="Appearance">
-    {#each [['auto', 'Match Windows'], ['light', 'Light'], ['dark', 'Dark']] as const as [v, label] (v)}
+    {#each [['auto', `Match ${system}`], ['light', 'Light'], ['dark', 'Dark']] as const as [v, label] (v)}
       <button class={{ at: app.settings.theme === v }} role="radio" aria-checked={app.settings.theme === v} onclick={() => set('theme', v)}>{label}</button>
     {/each}
   </div>
 
   <h3>Glass</h3>
   <div class="choice" role="radiogroup" aria-label="Behind the glass">
-    {#each [['desktop', 'Frosted desktop'], ['clear', 'Clear desktop'], ['scene', 'Painted hills']] as const as [v, label] (v)}
+    {#each glasses as [v, label] (v)}
       <button role="radio" aria-checked={app.settings.glass === v} class={{ at: app.settings.glass === v }} onclick={() => set('glass', v)}>{label}</button>
     {/each}
   </div>
@@ -228,12 +230,14 @@
     </button>
   {/each}
 
-  <h3>Calls open in</h3>
-  <div class="choice" role="radiogroup" aria-label="Calls open in">
-    {#each [['window', 'A Maily window'], ['edge', 'An Edge window']] as const as [v, label] (v)}
-      <button class={{ at: app.settings.meetMode === v }} role="radio" aria-checked={app.settings.meetMode === v} onclick={() => set('meetMode', v)}>{label}</button>
-    {/each}
-  </div>
+  {#if app.platform === 'windows'}
+    <h3>Calls open in</h3>
+    <div class="choice" role="radiogroup" aria-label="Calls open in">
+      {#each [['window', 'A Maily window'], ['edge', 'An Edge window']] as const as [v, label] (v)}
+        <button class={{ at: app.settings.meetMode === v }} role="radio" aria-checked={app.settings.meetMode === v} onclick={() => set('meetMode', v)}>{label}</button>
+      {/each}
+    </div>
+  {/if}
   <p class="muted small ver">Maily {app.version}. Sorting and summaries happen on this computer.</p>
 </section>
 

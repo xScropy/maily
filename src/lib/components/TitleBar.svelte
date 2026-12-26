@@ -24,7 +24,7 @@
   }
 </script>
 
-<header data-tauri-drag-region>
+<header data-tauri-drag-region class={{ mac: app.platform === 'macos' }}>
   <span class="name" data-tauri-drag-region>Maily</span>
   <label class="search">
     <Search size={15} />
@@ -32,15 +32,19 @@
       onkeydown={(e) => { if (e.key === 'Escape') { typed = ''; change(); e.currentTarget.blur(); } }} spellcheck="false" dir="auto" />
     {#if typed}<button class="clear" aria-label="Clear search" onclick={() => { typed = ''; change(); }}><X size={14} /></button>{/if}
   </label>
+  {#if app.platform !== 'macos'}
   <div class="win">
     <button aria-label="Minimize" onclick={() => win.minimize()}><svg viewBox="0 0 10 10"><path d="M0 5h10" /></svg></button>
     <button aria-label="Maximize" onclick={() => win.toggleMaximize()}><svg viewBox="0 0 10 10"><rect x=".5" y=".5" width="9" height="9" rx="1.5" /></svg></button>
     <button class="close" aria-label="Close" onclick={() => win.close()}><svg viewBox="0 0 10 10"><path d="M0 0l10 10M10 0L0 10" /></svg></button>
   </div>
+  {/if}
 </header>
 
 <style>
   header { display: grid; grid-template-columns: 1fr minmax(200px, 420px) 1fr; align-items: center; gap: 14px; height: 46px; padding-inline-start: 24px; color: var(--title-ink); }
+  /* Room for the system's own window buttons. */
+  .mac { padding-inline-start: 84px; }
   .name { font-weight: 600; font-size: 15px; letter-spacing: -0.01em; }
   .search { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; border-radius: 99px; background: var(--glass); box-shadow: inset 0 0 0 1px var(--line); color: var(--ink-2); }
   .search:focus-within { box-shadow: inset 0 0 0 2px var(--accent); }
