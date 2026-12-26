@@ -45,6 +45,20 @@
       app.toast(`${a.email} is connected. Your mail is coming in.`);
     } catch (e) { error = String(e); } finally { busy = false; }
   }
+  // With an app ID in place, adding Gmail is just Google's own sign-in page.
+  function addAnyGmail() {
+    if (app.googleReady) return void add('google');
+    gmail = !gmail; editing = null; error = '';
+  }
+  // Google offers the ID and secret as a small file, which saves copying two long texts.
+  async function readFile(f: File | undefined) {
+    if (!f) return;
+    try {
+      const j = JSON.parse(await f.text());
+      if (!j.installed?.client_id) throw 0;
+      id = j.installed.client_id; secret = j.installed.client_secret ?? ''; error = '';
+    } catch { error = 'That isn\'t the file for a desktop app from Google.'; }
+  }
   const visit = (url: string) => api.openLink(url).catch((e) => app.fail(e));
 
   function edit(p: 'google' | 'microsoft') { editing = p; gmail = false; id = ''; secret = ''; error = ''; }
@@ -79,7 +93,7 @@
   const switches: [keyof Settings, string, string][] = [
     ['notifyImportant', 'Notify me about important mail', 'Other mail arrives quietly.'],
     ['closeToTray', 'Keep checking after I close the window', 'Maily stays next to the clock and uses very little memory.'],
-    ['loadImages', 'Always show pictures from the internet', 'Senders can then tell when you open their mail.'],
+    ['showPictures', 'Show pictures in emails', 'Senders can tell when you open their mail. Pictures stay hidden in junk and unverified mail.'],
   ];
 </script>
 
@@ -102,13 +116,15 @@
     {/if}
   {/each}
   <div class="acts">
-    <button class="btn" onclick={() => { gmail = !gmail; editing = null; error = ''; }} aria-expanded={gmail}><Plus size={16} />Add Gmail</button>
+    <button class="btn" disabled={!!adding} onclick={addAnyGmail} aria-expanded={gmail}><Plus size={16} />{adding === 'google' ? 'Finish in your browser' : 'Add Gmail'}</button>
     <button class="btn" disabled={!!adding} onclick={() => add('microsoft')}><Plus size={16} />{adding === 'microsoft' ? 'Finish in your browser' : 'Add Outlook'}</button>
     {#if !app.accounts.length}<button class="btn" onclick={() => add('demo')}>Try with made-up mail</button>{/if}
   </div>
 
   {#if gmail}
     <form class="box" onsubmit={(e) => { e.preventDefault(); void addGmail(); }}>
+      <p><button type="button" class="btn small main" onclick={() => edit('google')}>Sign in with Google's page</button></p>
+      <p class="muted small">Your normal email and password, on Google's own page. Google asks for a one-time setup first. To skip that, use an app password:</p>
       <!-- svelte-ignore a11y_autofocus -->
       <label>Gmail address<input class="field" placeholder="name@gmail.com" bind:value={address} autofocus autocomplete="off" spellcheck="false" /></label>
       <div class="get">
@@ -128,9 +144,9 @@
 
   {#if editing}
     <form class="box" onsubmit={(e) => { e.preventDefault(); void saveId(); }}>
-      <p>{editing === 'google' ? 'This is only needed if you want Maily to create Google Calendar meetings by itself. The setup guide in docs/SETUP.md walks you through it.' : 'Microsoft doesn\'t let apps sign in with a password any more. Outlook needs an app ID, which you set up once. The guide in docs/SETUP.md walks you through it.'}</p>
-      <!-- svelte-ignore a11y_autofocus -->
-      <label>{editing === 'google' ? 'Client ID' : 'Application (client) ID'}<input class="field" bind:value={id} autofocus autocomplete="off" spellcheck="false" /></label>
+      <p>{editing === 'google' ? 'You do this once. After that, adding Gmail is just Google\'s normal sign-in page, for as many accounts as you like. The setup guide in docs/SETUP.md walks you through it.' : 'Microsoft doesn\'t let apps sign in with a password any more. Outlook needs an app ID, which you set up once. The guide in docs/SETUP.md walks you through it.'}</p>
+      {#if editing === 'google'}<label>File from Google<input class="file" type="file" accept=".json,application/json" onchange={(e) => readFile(e.currentTarget.files?.[0])} /></label>{/if}
+      <label>{editing === 'google' ? 'Client ID' : 'Application (client) ID'}<input class="field" bind:value={id} autocomplete="off" spellcheck="false" /></label>
       {#if editing === 'google'}<label>Client secret<input class="field" type="password" bind:value={secret} autocomplete="off" /></label>{/if}
       {#if error}<p class="bad" role="alert">{error}</p>{/if}
       <div class="acts"><button class="btn main" type="submit">Save and sign in</button><button class="btn" type="button" onclick={() => (editing = null)}>Cancel</button></div>
@@ -138,7 +154,7 @@
     </form>
   {:else}
     <p class="ids small muted">Advanced:
-      <button class="link" onclick={() => (app.googleReady ? add('google') : edit('google'))}>Add Gmail with a Google app ID</button>
+      {#if app.googleReady}<button class="link" onclick={() => { gmail = true; error = ''; }}>Add Gmail with an app password</button>{:else}<button class="link" onclick={() => edit('google')}>Set up Google's sign-in page</button>{/if}
       {#if app.googleReady}<button class="link" onclick={() => edit('google')}>Change Google app ID</button>{/if}
       {#if app.microsoftReady}<button class="link" onclick={() => edit('microsoft')}>Change Microsoft app ID</button>{/if}</p>
   {/if}
@@ -201,6 +217,8 @@
   .get { display: grid; gap: 8px; line-height: 1.6; }
   ol { margin: 0; padding-inline-start: 20px; display: grid; gap: 6px; }
   .get b { font-weight: 600; }
+  .file { font-weight: 400; }
+  .file::file-selector-button { font: inherit; color: inherit; height: 32px; padding: 0 12px; margin-inline-end: 12px; border: 0; border-radius: var(--radius-s); background: var(--raised); box-shadow: inset 0 0 0 1px var(--line); }
   .code { letter-spacing: 0.08em; }
   .ids { margin-top: 12px; }
   .link { color: var(--accent); font-weight: 500; margin-inline-start: 6px; }

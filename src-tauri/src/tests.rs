@@ -266,6 +266,7 @@ async fn signing_in_checks_state_and_stores_a_sealed_token() {
         "access_token": "good", "refresh_token": "lasting", "expires_in": 3600, "scope": "https://www.googleapis.com/auth/gmail.modify"})))).await;
     w.on(Mock::given(path("/gmail/profile")).respond_with(ok(json!({"emailAddress": "new@example.com"})))).await;
     w.on(Mock::given(path("/gmail/settings/sendAs")).respond_with(ok(json!({"sendAs": [{"isPrimary": true, "displayName": "New Person"}]})))).await;
+    w.store.save_account(ProviderKind::Imap, "new@example.com", "", None).unwrap();
     let account = w
         .engine
         .net
@@ -285,6 +286,7 @@ async fn signing_in_checks_state_and_stores_a_sealed_token() {
         .await
         .unwrap();
     assert_eq!((account.email.as_str(), account.name.as_str()), ("new@example.com", "New Person"));
+    assert_eq!(w.store.accounts().unwrap().iter().filter(|a| a.email == "new@example.com").count(), 1, "the app password entry is replaced");
     let sealed = w.store.token(&account.id).unwrap().unwrap();
     assert!(!sealed.windows(7).any(|b| b == b"lasting"));
 }

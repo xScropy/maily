@@ -4,7 +4,8 @@
   import { api } from '../api';
   import { app } from '../state.svelte';
 
-  let { id }: { id: string } = $props();
+  // `wary` keeps pictures hidden until asked, for mail that looks like trash or a fake.
+  let { id, wary }: { id: string; wary: boolean } = $props();
   let html = $state('');
   let images = $state(false);
   let remote = $state(false);
@@ -23,7 +24,8 @@
     } catch (e) { app.fail(e); }
   }
   $effect(() => {
-    void load(app.settings.loadImages);
+    const show = app.settings.showPictures && !wary;
+    void load(show);
     return () => watcher?.disconnect();
   });
 
@@ -70,7 +72,7 @@
 </script>
 
 {#if remote && !images}
-  <div class="note"><span>Pictures from the internet are hidden, because they can tell the sender you opened this.</span><button class="btn small" onclick={() => load(true)}>Show pictures</button></div>
+  <div class="note"><span>{wary ? "Pictures are hidden because this email looks like junk or isn't verified." : 'Pictures from the internet are hidden.'}</span><button class="btn small" onclick={() => load(true)}>Show pictures</button></div>
 {/if}
 {#if doubt}
   <div class="note bad" role="alert">

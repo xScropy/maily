@@ -9,6 +9,7 @@ fn main() {
         "brief",
         "message_body",
         "list_attachments",
+        "preview_attachment",
         "save_attachment",
         "search_servers",
         "contacts",

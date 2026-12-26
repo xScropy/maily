@@ -109,12 +109,11 @@ pub async fn message_body(app: S<'_>, id: String, images: bool, inline: bool) ->
     if inline && has_inline {
         let mut left = 8_000_000u64;
         for att in attachments_of(&app, &account, &raw.remote_id, &id).await? {
-            if att.content_id.is_empty() || !att.mime.starts_with("image/") || att.mime.contains("svg") || att.size > left {
-                continue;
-            }
+            let Some(kind) = picture_kind(&att).filter(|_| !att.content_id.is_empty() && att.size <= left && raw.html.contains(&att.content_id)) else { continue };
             left -= att.size;
-            let data = providers::attachment(&app.engine.net, &account, &raw.remote_id, &att).await?;
-            pictures.insert(att.content_id.clone(), format!("data:{};base64,{}", att.mime, STANDARD.encode(data)));
+            // One missing picture should not take the others with it.
+            let Ok(data) = providers::attachment(&app.engine.net, &account, &raw.remote_id, &att).await else { continue };
+            pictures.insert(att.content_id.clone(), format!("data:{kind};base64,{}", STANDARD.encode(data)));
         }
     }
     let d = render::document(&raw.html, &raw.text, images, &pictures);
@@ -140,6 +139,31 @@ async fn attachments_of(app: &App, account: &Account, remote_id: &str, id: &str)
 pub async fn list_attachments(app: S<'_>, id: String) -> Result<Vec<Attachment>> {
     let (account, raw) = app.account_of(&id)?;
     attachments_of(&app, &account, &raw.remote_id, &id).await
+}
+
+/// The picture kinds a web view can show without running anything. SVG is left out: it can hold scripts.
+fn picture_kind(att: &Attachment) -> Option<&'static str> {
+    let kind = |m: &str| match m.to_lowercase().as_str() {
+        "image/png" => Some("image/png"),
+        "image/jpeg" | "image/jpg" => Some("image/jpeg"),
+        "image/gif" => Some("image/gif"),
+        "image/webp" => Some("image/webp"),
+        "image/bmp" => Some("image/bmp"),
+        _ => None,
+    };
+    // Some senders label every file as plain data; then the name decides.
+    kind(&att.mime).or_else(|| kind(outgoing::mime_for(&att.name)))
+}
+
+/// An attached picture, ready to show.
+#[tauri::command]
+pub async fn preview_attachment(app: S<'_>, id: String, attachment: String) -> Result<String> {
+    let (account, raw) = app.account_of(&id)?;
+    let list = attachments_of(&app, &account, &raw.remote_id, &id).await?;
+    let att = list.into_iter().find(|a| a.id == attachment).ok_or_else(|| Error::user("That attachment is no longer available."))?;
+    let kind = picture_kind(&att).filter(|_| att.size < 12_000_000).ok_or_else(|| Error::user("This file can't be previewed."))?;
+    let data = providers::attachment(&app.engine.net, &account, &raw.remote_id, &att).await?;
+    Ok(format!("data:{kind};base64,{}", STANDARD.encode(data)))
 }
 
 /// Asks where to save, then downloads. Returns false if the dialog was closed.

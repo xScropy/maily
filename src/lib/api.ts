@@ -13,7 +13,7 @@ export interface Account {
 }
 export interface Settings {
   theme: 'auto' | 'light' | 'dark'; closeToTray: boolean; notifyImportant: boolean;
-  loadImages: boolean; meetMode: 'window' | 'edge';
+  showPictures: boolean; meetMode: 'window' | 'edge';
   glass: 'desktop' | 'clear' | 'scene'; tint: string; clarity: number;
 }
 export interface Bootstrap {
@@ -61,6 +61,7 @@ export const api = {
   brief: (account: string | null) => invoke<Brief>('brief', { account }),
   body: (id: string, images: boolean, inline: boolean) => invoke<Body>('message_body', { id, images, inline }),
   attachments: (id: string) => invoke<Attachment[]>('list_attachments', { id }),
+  preview: (id: string, attachment: string) => invoke<string>('preview_attachment', { id, attachment }),
   saveAttachment: (id: string, attachment: string) => invoke<boolean>('save_attachment', { id, attachment }),
   searchServers: (query: string, account: string | null) => invoke<number>('search_servers', { query, account }),
   contacts: (typed: string) => invoke<Person[]>('contacts', { typed }),

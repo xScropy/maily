@@ -399,7 +399,8 @@ pub struct Settings {
     pub theme: String,
     pub close_to_tray: bool,
     pub notify_important: bool,
-    pub load_images: bool,
+    /// Pictures from the internet. Suspicious mail keeps them hidden either way.
+    pub show_pictures: bool,
     /// "window" or "edge"
     pub meet_mode: String,
     /// "desktop" (frosted) or "clear" to see through the window, "scene" for the painted background
@@ -416,7 +417,7 @@ impl Default for Settings {
             theme: "auto".into(),
             close_to_tray: true,
             notify_important: true,
-            load_images: false,
+            show_pictures: true,
             meet_mode: "window".into(),
             glass: "desktop".into(),
             tint: "dusk".into(),

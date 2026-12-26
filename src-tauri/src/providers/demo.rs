@@ -6,7 +6,32 @@ use crate::store::Store;
 
 const ME: &str = "you@maily.demo";
 
+/// A small picture of a lake at dusk, drawn here so that no image file has to ship with the app.
+fn lake() -> Vec<u8> {
+    let (w, h) = (480i32, 300i32);
+    let mut out = b"BM".to_vec();
+    for n in [54 + w * h * 3, 0, 54, 40, w, h] {
+        out.extend(n.to_le_bytes());
+    }
+    out.extend([1, 0, 24, 0]);
+    out.extend([0u8; 24]);
+    for y in 0..h {
+        for x in 0..w {
+            let hill = 120 + ((x as f32 / 70.0).sin() * 22.0 + (x as f32 / 31.0).cos() * 9.0) as i32;
+            let sun = (x - 330).pow(2) + (y - 205).pow(2) < 28 * 28;
+            let t = y * 90 / h;
+            // Blue, green, red, from the bottom row up.
+            let c = if y < 95 { [120 + t, 86 + t, 70 + t] } else if y < hill { [70, 48, 60] } else if sun { [170, 225, 255] } else { [110 + t, 140 - t / 2, 235 - t] };
+            out.extend(c.map(|v| v.clamp(0, 255) as u8));
+        }
+    }
+    out
+}
+
 pub fn attachment(att: &Attachment) -> Vec<u8> {
+    if att.mime == "image/bmp" {
+        return lake();
+    }
     format!("This is a demo file standing in for {}.\n", att.name).into_bytes()
 }
 
@@ -55,7 +80,7 @@ pub fn install(store: &Store) -> Result<Account> {
         Mail { id: "m2", thread: "review", from: sami, subject: "Design review moved to tomorrow", body: "Hey,\n\nThe design review is now tomorrow at 11 am. Can you bring the updated floor plan? Here's the link: https://meet.google.com/abc-defg-hij\n\nSami", minutes: 66, ..Default::default() },
         Mail { id: "m3", thread: "code", from: ("Harbor Bank", "no-reply@harborbank.example"), subject: "Your sign-in code", body: "Your verification code is 482 913. It expires in 10 minutes. If you didn't ask for it, ignore this email.", minutes: 4, auto: true, ..Default::default() },
         Mail { id: "m4", thread: "ar", from: ("ليلى منصور", "layla@madrasa.example"), subject: "موعد اجتماع أولياء الأمور", body: "السلام عليكم،\n\nنود دعوتكم إلى اجتماع أولياء الأمور يوم الخميس الساعة الخامسة مساءً. يرجى تأكيد الحضور قبل نهاية اليوم.\n\nمع التحية\nليلى منصور", minutes: 130, ..Default::default() },
-        Mail { id: "m5", thread: "trip", from: ("Noor Aziz", "noor.aziz@example.net"), subject: "Re: Weekend at the lake", body: "Yes! The house is ours from Friday. Bring the grill, I'll sort out the food. Do you want to drive up together?\n\nNoor", minutes: 210, ..Default::default() },
+        Mail { id: "m5", thread: "trip", from: ("Noor Aziz", "noor.aziz@example.net"), subject: "Re: Weekend at the lake", body: "Yes! The house is ours from Friday. Bring the grill, I'll sort out the food. Do you want to drive up together?\n\nNoor", minutes: 210, files: &[("lake-house.bmp", "image/bmp", 432_054)], ..Default::default() },
         Mail { id: "m6", thread: "rent", from: ("Alder Property", "accounts@alderproperty.example"), subject: "Invoice #2291 for January", body: "Hello,\n\nYour invoice for January is ready. The amount of $1,350.00 is due by January 3. You can pay by bank transfer.\n\nAlder Property", minutes: 380, files: &[("Invoice-2291.pdf", "application/pdf", 88_410)], ..Default::default() },
         Mail { id: "m7", thread: "order", from: ("Tern Books", "orders@ternbooks.example"), subject: "Your order has shipped", body: "Good news: order #77120 has shipped and should arrive on Tuesday. It contains 2 books.", minutes: 560, auto: true, category: "updates", ..Default::default() },
         Mail { id: "m8", thread: "sec", from: ("Harbor Bank", "alerts@harborbank.example"), subject: "New sign-in to your account", body: "We noticed a new sign-in from Edge on Windows. If this was you, there's nothing to do. If not, call us using the number on your card.", minutes: 1500, auto: true, unread: false, ..Default::default() },

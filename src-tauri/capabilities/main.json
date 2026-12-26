@@ -22,6 +22,7 @@
     "allow-brief",
     "allow-message-body",
     "allow-list-attachments",
+    "allow-preview-attachment",
     "allow-save-attachment",
     "allow-search-servers",
     "allow-contacts",

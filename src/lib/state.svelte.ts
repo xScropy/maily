@@ -5,7 +5,7 @@ export type View = 'brief' | 'inbox' | 'suggested' | 'starred' | 'snoozed' | 'se
 
 export interface Toast { id: number; text: string; label?: string; run?: () => void }
 
-const defaults: Settings = { theme: 'auto', closeToTray: true, notifyImportant: true, loadImages: false, meetMode: 'window', glass: 'desktop', tint: 'dusk', clarity: 60 };
+const defaults: Settings = { theme: 'auto', closeToTray: true, notifyImportant: true, showPictures: true, meetMode: 'window', glass: 'desktop', tint: 'dusk', clarity: 60 };
 
 class AppState {
   ready = $state(false);

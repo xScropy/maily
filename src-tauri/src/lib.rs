@@ -88,6 +88,7 @@ pub fn run() {
             commands::brief,
             commands::message_body,
             commands::list_attachments,
+            commands::preview_attachment,
             commands::save_attachment,
             commands::search_servers,
             commands::contacts,

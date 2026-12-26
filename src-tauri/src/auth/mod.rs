@@ -183,6 +183,13 @@ impl Net {
         let (email, name) = self.who(provider, &tokens.access).await?;
         let account = self.store.save_account(provider, &email, &name, Some(&vault::seal(tokens.refresh.as_bytes())?))?;
         self.tokens.lock().await.insert(account.id.clone(), tokens);
+        // Google's own sign-in replaces an app password for the same address.
+        if google {
+            if let Some(old) = self.store.accounts()?.into_iter().find(|a| a.provider == ProviderKind::Imap && a.email.eq_ignore_ascii_case(&email)) {
+                self.imap.lock().unwrap().remove(&old.id);
+                self.store.remove_account(&old.id)?;
+            }
+        }
         Ok(account)
     }
 

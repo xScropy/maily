@@ -20,6 +20,7 @@
   import { app } from '../state.svelte';
   import Avatar from './Avatar.svelte';
   import MailFrame from './MailFrame.svelte';
+  import Pictures from './Pictures.svelte';
   import SnoozeMenu from './SnoozeMenu.svelte';
   import SortMenu from './SortMenu.svelte';
 
@@ -154,7 +155,8 @@
             <time class="muted small" title={fullDate(m.date)}>{shortDate(m.date)}</time>
           </button>
           {#if expanded[m.id]}
-            <MailFrame id={m.id} />
+            <MailFrame id={m.id} wary={m.authFailed || m.group === 'suggested'} />
+            <Pictures id={m.id} files={files[m.id] ?? []} save={(a) => save(m, a)} />
             {#if files[m.id]?.some((a) => !a.inline)}
               <div class="facts files">
                 {#each files[m.id].filter((a) => !a.inline) as a (a.id)}

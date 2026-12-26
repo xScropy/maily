@@ -122,6 +122,7 @@ pub fn mime_for(name: &str) -> &'static str {
         Some("jpg" | "jpeg") => "image/jpeg",
         Some("gif") => "image/gif",
         Some("webp") => "image/webp",
+        Some("bmp") => "image/bmp",
         Some("txt" | "md" | "log") => "text/plain",
         Some("csv") => "text/csv",
         Some("ics") => "text/calendar",
