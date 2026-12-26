@@ -3,7 +3,7 @@
 //   npx tauri build --debug --no-bundle
 //   node scripts/screenshots.mjs
 //
-// Windows only: it drives the app through WebView2's debugging port. Raw pictures land in
+// It drives the app through WebView2's debugging port. Raw pictures land in
 // docs/images/raw; scripts/frame.py turns them into the ones the README shows.
 import { spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';

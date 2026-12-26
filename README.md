@@ -6,10 +6,10 @@
 
 **All your mail, in one calm place.**
 
-A light desktop app for Gmail and Outlook. It tells you what needs you, sets the rest aside,<br>and never throws anything away without asking.
+A light Windows app for Gmail and Outlook. It tells you what needs you, sets the rest aside,<br>and never throws anything away without asking.
 
 [![Build](https://github.com/xScropy/maily/actions/workflows/build.yml/badge.svg)](https://github.com/xScropy/maily/actions/workflows/build.yml)
-![Windows, macOS and Linux](https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-8c3a5b)
+![Windows 10 and 11](https://img.shields.io/badge/Windows-10%20%C2%B7%2011-8c3a5b)
 ![Tauri 2](https://img.shields.io/badge/Tauri-2-d99136)
 ![Rust](https://img.shields.io/badge/Rust-3f6e5a)
 ![Svelte 5](https://img.shields.io/badge/Svelte-5-a8322f)
@@ -28,7 +28,7 @@ A light desktop app for Gmail and Outlook. It tells you what needs you, sets the
 - **A short answer to "what did I get?"** One page shows what needs you, with a summary of each email.
 - **Everything runs on your computer.** Sorting and summaries use rules and a small model that learns from you. No email text goes to an AI service.
 - **You stay in charge.** Maily suggests what to throw away. You approve it, and you can undo it.
-- **Light.** It uses the web view your system already has, so the Windows installer is about 3 MB.
+- **Light.** It uses the web view Windows already has, so the installer is about 3 MB.
 - **English and Arabic side by side.** Right-to-left mail reads, sorts and summarizes properly.
 
 ## Tour
@@ -81,7 +81,7 @@ Search as you type, in any language. For mail older than 90 days, search your ac
 
 ### Google Meet
 
-Start a call, join one from a link or code, or schedule one with guests. On Windows, calls open in their own Maily window, which has no access to your mail. On macOS and Linux they open in a clean browser window.
+Start a call, join one from a link or code, or schedule one with guests. Calls open in their own window, which has no access to your mail.
 
 <img src="docs/images/meetings.webp" alt="Scheduling a meeting, with the next meetings listed below">
 
@@ -92,12 +92,6 @@ Let your desktop show through, frosted or clear, or use the painted hills, where
 <img src="docs/images/colours.webp" alt="Maily in green, blue, red and violet, in light and dark">
 
 <img src="docs/images/glass.webp" alt="Settings for the background, glass colour and transparency">
-
-| | Windows | macOS | Linux |
-|---|:---:|:---:|:---:|
-| Frosted desktop | ✓ | ✓ | |
-| Clear desktop | ✓ | ✓ | with a compositor |
-| Painted hills | ✓ | ✓ | ✓ |
 
 ### Any window size
 
@@ -116,23 +110,11 @@ Let your desktop show through, frosted or clear, or use the painted hills, where
 
 ## Download
 
-Get the newest version from [Releases](https://github.com/xScropy/maily/releases).
+Get the newest installer from [Releases](https://github.com/xScropy/maily/releases).
 
-| System | File | Needs |
-|---|---|---|
-| Windows | `Maily_…_x64-setup.exe` | Windows 11, or Windows 10 with WebView2 |
-| macOS | `Maily_…_universal.dmg` | macOS 13 or newer, Apple silicon or Intel |
-| Debian, Ubuntu | `Maily_…_amd64.deb` | WebKitGTK 4.1 |
-| Fedora, openSUSE | `Maily-….x86_64.rpm` | WebKitGTK 4.1 |
-| Other Linux | `Maily_…_amd64.AppImage` | Nothing else |
+It needs Windows 11, or Windows 10 with [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/).
 
-Maily isn't signed with a paid certificate yet, so your system asks once whether you trust it:
-
-- **Windows:** choose **More info**, then **Run anyway**.
-- **macOS:** open Maily once, then go to **System Settings, Privacy & Security** and choose **Open Anyway**.
-
-> [!NOTE]
-> Maily is developed on Windows. The macOS and Linux versions are built, tested and started automatically for every change, but have had little everyday use so far. [Reports are welcome](https://github.com/xScropy/maily/issues).
+Maily isn't signed with a paid certificate yet, so Windows asks once whether you trust it. Choose **More info**, then **Run anyway**.
 
 ## Connect your accounts
 
@@ -151,8 +133,8 @@ Google only lets other apps in with such an app password, not with your normal o
 ## Privacy
 
 - Your mail goes directly between your computer and Google or Microsoft. There is no Maily server and no tracking.
-- Passwords and sign-ins are encrypted with Windows' own protection, the macOS Keychain or your Linux desktop's secret service.
-- The last 90 days of mail are kept in a database in your user folder. It is protected by your system account, not encrypted separately.
+- Passwords and sign-ins are encrypted with Windows' own protection, so only your user can read them.
+- The last 90 days of mail are kept in a database in your user folder. It is protected by your Windows account, not encrypted separately.
 - Emails are cleaned before they are shown, and can't run scripts. Links that pretend to lead somewhere else are pointed out before they open.
 
 ## Good to know
@@ -163,19 +145,19 @@ Google only lets other apps in with such an app password, not with your normal o
 
 ## Development
 
-You need [Rust](https://rustup.rs), [Node](https://nodejs.org) 22 or newer, and [Tauri's system packages](https://tauri.app/start/prerequisites/) for your system.
+You need [Rust](https://rustup.rs), [Node](https://nodejs.org) 22 or newer, and the [Visual Studio C++ Build Tools](https://tauri.app/start/prerequisites/).
 
 ```bash
 npm install
 npm run tauri dev      # run with live reload
-npm run tauri build    # build the installer for this system
+npm run tauri build    # build the installer
 ```
 
 | Command | Does |
 |---|---|
 | `npm run check` | Type-checks the interface |
 | `cargo test --lib` in `src-tauri` | Runs the tests against stand-ins for Google and Microsoft, without the internet |
-| `node scripts/screenshots.mjs`, then `python scripts/frame.py` | Takes this page's pictures again (Windows) |
+| `node scripts/screenshots.mjs`, then `python scripts/frame.py` | Takes this page's pictures again |
 
 Set `MAILY_DATA` to a folder to use a separate mailbox, and `MAILY_DEMO=1` to start with the made-up one.
 
@@ -192,4 +174,4 @@ src-tauri/src/          Everything else, in Rust
   meet/                 Meetings
 ```
 
-GitHub Actions builds every change on all three systems. Pushing a tag such as `v0.1.0` prepares a draft release with all installers.
+GitHub Actions tests and builds every change. Pushing a tag such as `v0.1.0` prepares a draft release with the installer.

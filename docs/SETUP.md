@@ -19,7 +19,7 @@ An app password gives full access to your mail, so don't share it. Maily stores 
 
 You don't need to set anything up. The first call asks you to sign in to Google in the call window, and it is remembered. **Schedule** opens Google Calendar with the meeting filled in: press **Add Google Meet video conferencing**, then **Save**.
 
-On macOS and Linux this happens in a browser window. On Windows, if Google refuses to sign you in inside Maily, calls open in a Microsoft Edge window from then on. You can switch under **Settings, Calls open in**.
+If Google refuses to sign you in there, calls open in a Microsoft Edge window from then on. You can switch under **Settings, Calls open in**.
 
 ## Outlook, Hotmail, Live and Microsoft 365
 
