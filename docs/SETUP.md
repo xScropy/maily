@@ -13,13 +13,13 @@ Maily looks at the clipboard only while it is waiting in this form, uses only te
 
 If Google says app passwords aren't available, turn on [2-Step Verification](https://myaccount.google.com/signinoptions/twosv) first. Some work and school accounts don't allow app passwords at all.
 
-An app password gives full access to your mail, so don't share it. Maily stores it encrypted for your Windows user. To take access away, delete it at <https://myaccount.google.com/apppasswords>. Changing your Google password also removes it.
+An app password gives full access to your mail, so don't share it. Maily stores it encrypted, so only you can use it on this computer. To take access away, delete it at <https://myaccount.google.com/apppasswords>. Changing your Google password also removes it.
 
 ## Google Meet
 
-You don't need to set anything up. The first call asks you to sign in to Google inside the call window, and it is remembered. **Schedule** opens Google Calendar with the meeting filled in: press **Add Google Meet video conferencing**, then **Save**.
+You don't need to set anything up. The first call asks you to sign in to Google in the call window, and it is remembered. **Schedule** opens Google Calendar with the meeting filled in: press **Add Google Meet video conferencing**, then **Save**.
 
-If Google refuses to sign you in there, Maily opens calls in a Microsoft Edge window from then on. You can switch under **Settings, Calls open in**.
+On macOS and Linux this happens in a browser window. On Windows, if Google refuses to sign you in inside Maily, calls open in a Microsoft Edge window from then on. You can switch under **Settings, Calls open in**.
 
 ## Outlook, Hotmail, Live and Microsoft 365
 
