@@ -1,0 +1,55 @@
+[package]
+name = "maily"
+version = "0.1.0"
+description = "A cozy, lightweight mail app for Gmail, Outlook and Google Meet"
+edition = "2021"
+
+[lib]
+name = "maily_lib"
+crate-type = ["rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon"] }
+tauri-plugin-dialog = "2"
+tauri-plugin-notification = "2"
+tauri-plugin-opener = "2"
+tauri-plugin-single-instance = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "sync", "time", "fs"] }
+futures = "0.3"
+reqwest = { version = "0.13", default-features = false, features = ["native-tls", "json", "http2", "charset", "query", "form"] }
+rusqlite = { version = "0.37", features = ["bundled"] }
+ammonia = "4"
+mail-builder = "0.4"
+base64 = "0.22"
+sha2 = "0.10"
+getrandom = "0.3"
+chrono = { version = "0.4", features = ["serde"] }
+regex = "1"
+url = "2"
+thiserror = "2"
+html-escape = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.61", features = ["Win32_Foundation", "Win32_Security_Cryptography"] }
+
+[dev-dependencies]
+wiremock = "0.6"
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
+
+# The database does most of the work while scrolling, so it is built for speed.
+[profile.release.package.libsqlite3-sys]
+opt-level = 3
